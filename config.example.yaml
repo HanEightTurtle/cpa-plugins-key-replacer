@@ -1,0 +1,29 @@
+plugins:
+  enabled: true
+  dir: "plugins"
+  configs:
+    keyword-replacer:
+      enabled: true
+      priority: 100
+      # Optional override for the mapping directory inside the CPA container.
+      # config_path: "/CLIProxyAPI/data/keyword-replacer"
+      #
+      # The plugin ships no implicit rules. Keyword mappings are always applied;
+      # `rules` only adds the optional strip/inject stages below, and providing it
+      # replaces the whole list. Leave it commented out to keep every request
+      # untouched apart from the mapping directory.
+      # rules:
+      #   - id: remove-sensitive-markers
+      #     type: strip
+      #     scope:
+      #       models: ["gpt-*", "claude-*", "gemini-*"]
+      #     target: all
+      #     pattern: "(?is)<private>.*?</private>"
+      #   - id: inject-policy
+      #     type: inject
+      #     scope:
+      #       models: ["*"]
+      #       protocols: ["openai-chat", "openai-responses", "claude", "gemini", "interactions"]
+      #     target: system
+      #     text: "Follow the organization policy."
+      #     position: append

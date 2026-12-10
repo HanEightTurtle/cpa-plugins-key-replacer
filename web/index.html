@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keyword Replacer</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --page: #f5f7fb;
+      --panel: #ffffff;
+      --panel-soft: #f8fafc;
+      --text: #182230;
+      --muted: #667085;
+      --line: #dfe4ea;
+      --brand: #465fff;
+      --brand-hover: #3648d8;
+      --success: #067647;
+      --danger: #b42318;
+      --warning: #b54708;
+      --shadow: 0 12px 30px rgba(16, 24, 40, 0.08);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #0f1722;
+        --panel: #151f2c;
+        --panel-soft: #101923;
+        --text: #e8edf4;
+        --muted: #9aa7b7;
+        --line: #2b394a;
+        --brand: #8090ff;
+        --brand-hover: #9aa6ff;
+        --success: #47cd89;
+        --danger: #f97066;
+        --warning: #fdb022;
+        --shadow: 0 14px 34px rgba(0, 0, 0, 0.3);
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 300px;
+      background: var(--page);
+      color: var(--text);
+      font: 14px/1.55 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button, textarea { font: inherit; }
+
+    .page {
+      width: min(1180px, 100%);
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .hero {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: clamp(22px, 3vw, 30px);
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    p { margin: 0; }
+    .muted { color: var(--muted); }
+
+    .badge {
+      flex: 0 0 auto;
+      padding: 6px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(280px, 0.8fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel + .panel { margin-top: 18px; }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .panel-body { padding: 18px; }
+
+    .connection-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      outline: none;
+      background: var(--panel-soft);
+      color: var(--text);
+      transition: border-color 120ms ease, box-shadow 120ms ease;
+    }
+
+    textarea {
+      display: block;
+      min-height: 440px;
+      resize: vertical;
+      padding: 14px;
+      tab-size: 2;
+      font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    textarea:focus {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent);
+    }
+
+    textarea[hidden] { display: none; }
+
+    button {
+      min-height: 38px;
+      padding: 7px 13px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      cursor: pointer;
+      background: var(--brand);
+      color: #fff;
+      font-weight: 650;
+      transition: background 120ms ease, opacity 120ms ease, transform 120ms ease;
+    }
+
+    button:hover:not(:disabled) { background: var(--brand-hover); }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button:disabled { cursor: not-allowed; opacity: 0.45; }
+
+    button.secondary {
+      border-color: var(--line);
+      background: var(--panel-soft);
+      color: var(--text);
+    }
+
+    button.secondary:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--panel-soft) 75%, var(--brand) 25%);
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .path {
+      min-width: 0;
+      color: var(--muted);
+      font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      overflow-wrap: anywhere;
+    }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    #mappingFile, #priorityList {
+      max-width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--panel-soft);
+      color: var(--text);
+      font: inherit;
+    }
+
+    #priorityList { width: 100%; margin: 12px 0; }
+
+    .file-toolbar { margin-bottom: 12px; }
+
+    dialog {
+      width: min(420px, calc(100% - 32px));
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--panel);
+      color: var(--text);
+    }
+
+    dialog::backdrop { background: rgb(0 0 0 / 50%); }
+    dialog .actions { justify-content: flex-end; margin-top: 16px; }
+    #fileNameLabel { margin-top: 12px; }
+    #fileName {
+      width: 100%;
+      margin-top: 6px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--panel-soft);
+      color: var(--text);
+      font: inherit;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .stat {
+      min-width: 0;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: var(--panel-soft);
+    }
+
+    .stat-value {
+      display: block;
+      margin-top: 3px;
+      font-size: 25px;
+      font-weight: 750;
+      letter-spacing: -0.03em;
+    }
+
+    .stat-label { color: var(--muted); font-size: 12px; }
+
+    .note {
+      margin-top: 14px;
+      padding: 11px 12px;
+      border-left: 3px solid var(--brand);
+      border-radius: 7px;
+      background: var(--panel-soft);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .status {
+      min-height: 22px;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .status.success { color: var(--success); }
+    .status.error { color: var(--danger); }
+    .status.warning { color: var(--warning); }
+
+    @media (max-width: 800px) {
+      .page { padding: 16px; }
+      .grid { grid-template-columns: 1fr; }
+      textarea { min-height: 360px; }
+    }
+
+    @media (max-width: 480px) {
+      .hero { display: block; }
+      .badge { display: inline-block; margin-top: 10px; }
+      .connection-row { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: 1fr; }
+      .toolbar { align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <div>
+        <h1>Keyword Replacer</h1>
+        <p class="muted">编辑映射文件并查看当前进程内的 mask / unmask 统计。</p>
+      </div>
+      <span class="badge" id="connectionBadge">未连接</span>
+    </header>
+
+    <section class="panel">
+      <div class="panel-body">
+        <h2>管理会话</h2>
+        <p class="muted">自动复用 CPAMP 当前登录态，无需在插件页面再次输入密码或管理密钥。</p>
+        <div class="connection-row">
+          <span class="muted">请在同源的 CPAMP v1.14.11 登录页启用“记住密码”。</span>
+          <button id="connectButton" type="button">重新连接</button>
+        </div>
+        <div id="connectionStatus" class="status" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <div class="grid" style="margin-top: 18px">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>关键词映射</h2>
+        </div>
+        <div class="panel-body">
+          <div class="toolbar">
+            <div class="path" id="configPath">连接后显示 config_path</div>
+            <div class="actions">
+              <button class="secondary" id="reloadButton" type="button" disabled>重新加载</button>
+              <button id="saveButton" type="button" disabled>校验并保存</button>
+            </div>
+          </div>
+          <div class="toolbar file-toolbar">
+            <select id="mappingFile" aria-label="映射文件" hidden disabled></select>
+            <div class="actions">
+              <button class="secondary" id="createButton" type="button" disabled>新增文件</button>
+              <button class="secondary" id="orderButton" type="button" disabled>调整顺序</button>
+              <button class="secondary" id="renameButton" type="button" disabled>重命名</button>
+              <button class="secondary" id="deleteButton" type="button" disabled>删除</button>
+            </div>
+          </div>
+          <textarea id="editor" spellcheck="false" hidden disabled aria-label="映射文件内容"></textarea>
+          <div id="editorStatus" class="status" role="status" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <aside>
+        <section class="panel">
+          <div class="panel-head">
+            <h2>运行统计</h2>
+            <button class="secondary" id="refreshStatsButton" type="button" disabled>刷新</button>
+          </div>
+          <div class="panel-body">
+            <div class="stats">
+              <div class="stat">
+                <span class="stat-label">Mask 请求</span>
+                <strong class="stat-value" id="maskOperations">—</strong>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Unmask 响应 / 分块</span>
+                <strong class="stat-value" id="unmaskOperations">—</strong>
+              </div>
+              <div class="stat">
+                <span class="stat-label">当前在途请求</span>
+                <strong class="stat-value" id="activeRequests">—</strong>
+              </div>
+              <div class="stat">
+                <span class="stat-label">已加载映射</span>
+                <strong class="stat-value" id="loadedMappings">—</strong>
+              </div>
+            </div>
+            <div class="note">统计从当前插件进程启动后累计，不持久化。流式响应按实际发生恢复的分块计数。</div>
+            <div id="statsStatus" class="status" role="status" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-body">
+            <h2>保存行为</h2>
+            <p class="muted" style="margin-top: 8px">保存前会校验 JSON、空关键词和重复上游值。写入成功后立即热更新后续请求，无需重启 CPA 或再次保存通用插件配置。</p>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <dialog id="fileDialog" aria-labelledby="fileDialogTitle">
+    <form id="fileForm">
+      <h2 id="fileDialogTitle"></h2>
+      <p id="fileDialogMessage" class="muted" hidden></p>
+      <div id="fileNameLabel">
+        <label for="fileName">文件名</label>
+        <input id="fileName" type="text" autocomplete="off">
+      </div>
+      <div id="fileDialogStatus" class="status" role="status" aria-live="polite"></div>
+      <div class="actions">
+        <button id="cancelFileChange" class="secondary" type="button">取消</button>
+        <button id="confirmFileChange" type="submit"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="orderDialog" aria-labelledby="orderDialogTitle">
+    <h2 id="orderDialogTitle">文件优先级</h2>
+    <p class="muted">同一原关键词采用排在最上面的文件中的值。</p>
+    <select id="priorityList" size="6" aria-label="按优先级排列的映射文件"></select>
+    <div class="actions">
+      <button class="secondary" id="moveUpButton" type="button">上移</button>
+      <button class="secondary" id="moveDownButton" type="button">下移</button>
+    </div>
+    <div id="orderDialogStatus" class="status" role="status" aria-live="polite"></div>
+    <div class="actions">
+      <button class="secondary" id="cancelOrderButton" type="button">取消</button>
+      <button id="saveOrderButton" type="button">保存顺序</button>
+    </div>
+  </dialog>
+
+  <dialog id="draftDialog" aria-labelledby="draftTitle">
+    <h2 id="draftTitle">当前文件有未保存的修改</h2>
+    <div class="actions">
+      <button id="cancelDraft" class="secondary" type="button">取消</button>
+      <button id="discardDraft" class="secondary" type="button">放弃并继续</button>
+      <button id="saveDraft" type="button">保存并继续</button>
+    </div>
+  </dialog>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const mappingEndpoint = '/v0/management/keyword-replacer/mapping-files';
+      const listOption = 'list';
+      const mappingURL = (file) => {
+        if (file === null) return `${mappingEndpoint}?view=list`;
+        return file ? `${mappingEndpoint}?file=${encodeURIComponent(file)}` : mappingEndpoint;
+      };
+      const statsEndpoint = '/v0/management/keyword-replacer/stats';
+      const elements = {
+        connectButton: document.getElementById('connectButton'),
+        draftDialog: document.getElementById('draftDialog'),
+        cancelDraft: document.getElementById('cancelDraft'),
+        discardDraft: document.getElementById('discardDraft'),
+        saveDraft: document.getElementById('saveDraft'),
+        connectionBadge: document.getElementById('connectionBadge'),
+        connectionStatus: document.getElementById('connectionStatus'),
+        reloadButton: document.getElementById('reloadButton'),
+        saveButton: document.getElementById('saveButton'),
+        createButton: document.getElementById('createButton'),
+        orderButton: document.getElementById('orderButton'),
+        orderDialog: document.getElementById('orderDialog'),
+        orderDialogStatus: document.getElementById('orderDialogStatus'),
+        priorityList: document.getElementById('priorityList'),
+        moveUpButton: document.getElementById('moveUpButton'),
+        moveDownButton: document.getElementById('moveDownButton'),
+        cancelOrderButton: document.getElementById('cancelOrderButton'),
+        saveOrderButton: document.getElementById('saveOrderButton'),
+        renameButton: document.getElementById('renameButton'),
+        deleteButton: document.getElementById('deleteButton'),
+        fileDialog: document.getElementById('fileDialog'),
+        fileForm: document.getElementById('fileForm'),
+        fileDialogTitle: document.getElementById('fileDialogTitle'),
+        fileDialogMessage: document.getElementById('fileDialogMessage'),
+        fileDialogStatus: document.getElementById('fileDialogStatus'),
+        fileNameLabel: document.getElementById('fileNameLabel'),
+        fileName: document.getElementById('fileName'),
+        cancelFileChange: document.getElementById('cancelFileChange'),
+        confirmFileChange: document.getElementById('confirmFileChange'),
+        refreshStatsButton: document.getElementById('refreshStatsButton'),
+        editor: document.getElementById('editor'),
+        editorStatus: document.getElementById('editorStatus'),
+        statsStatus: document.getElementById('statsStatus'),
+        configPath: document.getElementById('configPath'),
+        mappingFile: document.getElementById('mappingFile'),
+        maskOperations: document.getElementById('maskOperations'),
+        unmaskOperations: document.getElementById('unmaskOperations'),
+        activeRequests: document.getElementById('activeRequests'),
+        loadedMappings: document.getElementById('loadedMappings')
+      };
+
+      let statsTimer = 0;
+      let connection;
+      let fileAction = '';
+      let pendingOrder = [];
+      let afterDraft;
+
+      const setStatus = (element, message, kind = '') => {
+        element.textContent = message;
+        element.className = `status${kind ? ` ${kind}` : ''}`;
+      };
+
+      const formatNumber = (value) => Number(value || 0).toLocaleString();
+
+      const fileOption = (name, label = name) => {
+        const option = document.createElement('option');
+        option.value = name;
+        option.textContent = label;
+        return option;
+      };
+
+      function readCPAMPRememberedKey() {
+        try {
+          const prefix = 'enc::v2::';
+          const raw = localStorage.getItem('cli-proxy-auth');
+          if (!raw?.startsWith(prefix)) return '';
+          const binary = window.atob(raw.slice(prefix.length));
+          const key = new TextEncoder().encode(`cli-proxy-api-webui::secure-storage|v2|${window.location.host}`);
+          const decoded = Uint8Array.from(binary, (character, index) => character.charCodeAt(0) ^ key[index % key.length]);
+          const auth = JSON.parse(new TextDecoder().decode(decoded)).state;
+          if (auth?.rememberPassword !== true || typeof auth.managementKey !== 'string' ||
+            !auth.apiBase || new URL(auth.apiBase, window.location.origin).origin !== window.location.origin) return '';
+          return auth.managementKey.trim();
+        } catch {
+          return '';
+        }
+      }
+
+      const apiRequest = async (url, options = {}) => {
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => controller.abort(), 15000);
+        try {
+          const headers = new Headers(options.headers);
+          headers.set('Authorization', `Bearer ${connection.key}`);
+          headers.set('Accept', 'application/json');
+          const response = await fetch(url, {
+            ...options, headers, signal: controller.signal, cache: 'no-store',
+            credentials: 'same-origin', redirect: 'error'
+          });
+          const raw = await response.text();
+          let payload;
+          try {
+            payload = JSON.parse(raw);
+          } catch {
+            // An upstream proxy can return a text error.
+          }
+          if (!response.ok) {
+            const error = new Error(payload?.error?.message || payload?.error || raw || `HTTP ${response.status}`);
+            error.status = response.status;
+            error.code = payload?.error?.code;
+            throw error;
+          }
+          return payload || {};
+        } catch (error) {
+          const writing = options.method === 'POST';
+          if (controller.signal.aborted || (writing && error?.status === undefined)) {
+            const message = writing ? '请求失败，结果未知。请重新加载后再操作。' : '读取请求超时。';
+            const failure = new Error(message, { cause: error });
+            failure.unknownResult = writing;
+            throw failure;
+          }
+          throw error;
+        } finally {
+          window.clearTimeout(timer);
+        }
+      };
+
+      const updateOrderControls = () => {
+        const index = elements.priorityList.selectedIndex;
+        const busy = connection.saving;
+        elements.priorityList.disabled = busy;
+        elements.moveUpButton.disabled = busy || index <= 0;
+        elements.moveDownButton.disabled = busy || index < 0 || index >= pendingOrder.length - 1;
+        elements.saveOrderButton.disabled = busy || pendingOrder.every((name, index) => name === connection.files[index]);
+      };
+
+      const updateControls = () => {
+        const connected = !connection.expired && (connection.mapping || connection.stats);
+        const busy = connection.loading || connection.saving;
+        const canEdit = connection.mapping && !connection.expired && !busy;
+        elements.reloadButton.disabled = connection.expired || (!connected && !connection.revision) || busy;
+        elements.createButton.disabled = !canEdit;
+        elements.orderButton.disabled = !canEdit || connection.files.length < 2;
+        elements.saveButton.disabled = !canEdit || !connection.editable;
+        elements.renameButton.disabled = elements.deleteButton.disabled = !canEdit || !connection.file;
+        elements.mappingFile.hidden = !connection.revision;
+        elements.mappingFile.disabled = connection.expired || busy || !connection.revision;
+        elements.refreshStatsButton.disabled = !connected;
+        elements.editor.hidden = !connection.revision || !connection.hasContent;
+        elements.editor.disabled = !connection.revision;
+        elements.editor.readOnly = !canEdit || !connection.editable;
+        elements.confirmFileChange.disabled = busy;
+        elements.connectButton.disabled = busy || connection.connecting;
+        elements.fileName.disabled = busy;
+        if (elements.orderDialog.open) updateOrderControls();
+        elements.connectionBadge.textContent = connection.expired ? '登录已失效' : connected ? '已连接' : '未连接';
+      };
+
+      const handleAuthError = (error) => {
+        if (error.status === 401 || error.status === 403) {
+          connection.expired = true;
+          window.clearInterval(statsTimer);
+          setStatus(elements.connectionStatus, '登录态已失效，请返回管理中心重新登录后连接。', 'error');
+        }
+      };
+
+      const renderMapping = (data, file) => {
+        if (!data.revision || !Array.isArray(data.files) || data.file !== (file ?? '') ||
+          (data.file !== '' && !data.files.includes(data.file)) ||
+          (typeof data.content !== 'string' && (data.content !== null || data.editable))) {
+          throw new Error('配置响应缺少所选映射的信息。');
+        }
+        const options = [fileOption('', '合并映射'), ...data.files.map((name) => fileOption(name))];
+        if (file === null) options.unshift(fileOption(listOption, '选择映射文件'));
+        elements.mappingFile.replaceChildren(...options);
+        elements.mappingFile.value = file ?? listOption;
+        elements.configPath.textContent = data.config_path;
+        elements.editor.value = data.content ?? '';
+        elements.editor.setAttribute('aria-label', data.file ? '映射文件内容' : '当前生效的合并映射');
+        connection.file = file;
+        connection.files = data.files;
+        connection.editable = data.editable && !!file;
+        connection.hasContent = data.content !== null;
+        connection.savedContent = elements.editor.value;
+        connection.revision = data.revision;
+      };
+
+      const mappingStatus = (data, file) => {
+        if (file) return data.editable ? '已加载当前文件。' : `当前文件为 ${formatNumber(data.size)} 字节，超过 4 MiB 编辑上限。`;
+        if (data.truncated) return '合并映射超过 4 MiB，无法在面板中显示。';
+        if (!data.files.length) return '暂无映射文件，可以新增文件。';
+        if (file === null) return '请选择文件或查看合并映射。';
+        return '当前生效的合并映射。';
+      };
+
+      const loadDefaultPreview = async (session, request) => {
+        const current = () => session === connection && !session.expired && !session.saving &&
+          session.file === null && session.viewRequest === request;
+        try {
+          const data = await apiRequest(mappingURL(''));
+          if (!current()) return;
+          renderMapping(data, '');
+          setStatus(elements.editorStatus, mappingStatus(data, ''), 'success');
+        } catch (error) {
+          if (!current()) return;
+          handleAuthError(error);
+          setStatus(elements.editorStatus, error.message, 'error');
+        } finally {
+          if (session === connection) updateControls();
+        }
+      };
+
+      const loadMapping = async (file = connection.file) => {
+        const session = connection;
+        if (session.loading || session.saving || session.expired) return false;
+        const request = ++session.viewRequest;
+        session.loading = true;
+        updateControls();
+        setStatus(elements.editorStatus, '正在读取配置…');
+        try {
+          const data = await apiRequest(mappingURL(file));
+          if (session !== connection || session.expired) return false;
+          renderMapping(data, file);
+          session.mapping = true;
+          setStatus(elements.editorStatus, mappingStatus(data, file), 'success');
+          if (file === null) void loadDefaultPreview(session, request);
+          return true;
+        } catch (error) {
+          if (session !== connection) return false;
+          if (error.code === 'config_unavailable') session.mapping = false;
+          handleAuthError(error);
+          setStatus(elements.editorStatus, error.message, 'error');
+          return false;
+        } finally {
+          session.loading = false;
+          if (session === connection) updateControls();
+        }
+      };
+
+      const loadStats = async () => {
+        const session = connection;
+        try {
+          const data = await apiRequest(statsEndpoint);
+          if (session !== connection || session.expired) return false;
+          session.stats = true;
+          elements.maskOperations.textContent = formatNumber(data.mask_operations);
+          elements.unmaskOperations.textContent = formatNumber(data.unmask_operations);
+          elements.activeRequests.textContent = formatNumber(data.active_requests);
+          elements.loadedMappings.textContent = formatNumber(data.mapping_count);
+          setStatus(elements.statsStatus, `更新于 ${new Date().toLocaleTimeString()}`, 'success');
+          return true;
+        } catch (error) {
+          if (session !== connection) return false;
+          session.stats = false;
+          handleAuthError(error);
+          setStatus(elements.statsStatus, error.message, 'error');
+          return false;
+        } finally {
+          if (session === connection) updateControls();
+        }
+      };
+
+      const connect = async () => {
+        window.clearInterval(statsTimer);
+        connection = {
+          mapping: false, stats: false, saving: false, loading: false, expired: false, revision: '', file: null, files: [], viewRequest: 0,
+          ...connection, key: readCPAMPRememberedKey(), connecting: true
+        };
+        const session = connection;
+        session.expired = !session.key;
+        updateControls();
+        if (!session.key) {
+          session.connecting = false;
+          updateControls();
+          setStatus(elements.connectionStatus, '请从同源的 CPAMP v1.14.11 登录，启用“记住密码”后打开本页面。', 'error');
+          return;
+        }
+        elements.connectionBadge.textContent = '连接中';
+        setStatus(elements.connectionStatus, '正在连接管理接口…');
+        const [mappingLoaded, statsLoaded] = await Promise.all([loadMapping(), loadStats()]);
+        if (session !== connection) return;
+        session.connecting = false;
+        updateControls();
+        if (session.expired) return;
+        if (!mappingLoaded && !statsLoaded) {
+          setStatus(elements.connectionStatus, '加载失败，请查看配置和统计的错误提示后重试。', 'error');
+          return;
+        }
+        setStatus(elements.connectionStatus, '已复用 CPAMP 保存的管理登录态。', 'success');
+        statsTimer = window.setInterval(loadStats, 5000);
+      };
+
+      const hasDraft = () => connection.editable && elements.editor.value !== connection.savedContent;
+
+      const continueWithDraft = (next) => {
+        if (!hasDraft()) return next();
+        afterDraft = next;
+        elements.saveDraft.disabled = elements.saveButton.disabled;
+        elements.draftDialog.showModal();
+      };
+
+      const resolveDraft = async (choice) => {
+        const next = afterDraft;
+        afterDraft = undefined;
+        elements.draftDialog.close();
+        if (choice === 'discard' || (choice === 'save' && await saveMapping())) return next();
+      };
+
+      const changeMapping = async (change) => {
+        const session = connection;
+        if (session.expired || !session.mapping || session.loading || session.saving) return;
+        const reordering = change.action === 'reorder';
+        const dialog = reordering ? elements.orderDialog : elements.fileDialog;
+        const dialogStatus = reordering ? elements.orderDialogStatus : elements.fileDialogStatus;
+        const keepsFile = change.action === 'rename' || reordering;
+        const draft = keepsFile && hasDraft() ? elements.editor.value : null;
+        session.saving = true;
+        session.viewRequest++;
+        updateControls();
+        setStatus(elements.editorStatus, '正在校验并应用文件更改…');
+        try {
+          const data = await apiRequest(mappingEndpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json; charset=utf-8' },
+            body: JSON.stringify({ ...change, revision: session.revision })
+          });
+          if (session !== connection || session.expired) return;
+          const selected = change.action === 'delete' ? '' : change.action === 'rename' ? change.new_name : change.file;
+          renderMapping(data, selected);
+          if (draft !== null) elements.editor.value = draft;
+          if (dialog.open) dialog.close();
+          const status = reordering ? '文件顺序已生效。' : '文件更改已生效。';
+          setStatus(elements.editorStatus, data.content === null ? `${status}${mappingStatus(data, selected)}` : status, 'success');
+          void loadStats();
+          return true;
+        } catch (error) {
+          if (session !== connection) return;
+          const needsReload = (error.status === 409 && error.code !== 'file_exists') ||
+            error.status === 404 || error.status === 428 || error.unknownResult;
+          if (needsReload) session.mapping = false;
+          handleAuthError(error);
+          const message = error.message;
+          if (dialog.open) {
+            if (needsReload || session.expired) dialog.close();
+            else setStatus(dialogStatus, message, 'error');
+          }
+          setStatus(elements.editorStatus, message, 'error');
+        } finally {
+          session.saving = false;
+          if (session === connection) updateControls();
+        }
+      };
+
+      const saveMapping = () => {
+        if (elements.saveButton.disabled) return false;
+        const content = elements.editor.value;
+        if (new TextEncoder().encode(content).length > 4 * 1024 * 1024) {
+          setStatus(elements.editorStatus, '正文超过 4 MiB 编辑上限。', 'error');
+          return false;
+        }
+        try {
+          const parsed = JSON.parse(content);
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || Object.values(parsed).some((value) => typeof value !== 'string')) {
+            throw new Error('JSON 顶层必须是字符串到字符串的映射对象。');
+          }
+        } catch (error) {
+          setStatus(elements.editorStatus, `JSON 校验失败：${error.message}`, 'error');
+          return;
+        }
+        return changeMapping({ action: 'update', file: connection.file, content });
+      };
+
+      const openFileDialog = (action) => {
+        fileAction = action;
+        const deleting = action === 'delete';
+        const renaming = action === 'rename';
+        elements.fileDialogTitle.textContent = deleting ? '删除文件' : renaming ? '重命名文件' : '新增文件';
+        elements.confirmFileChange.textContent = deleting ? '删除' : renaming ? '重命名' : '新增';
+        elements.fileNameLabel.hidden = deleting;
+        elements.fileName.value = renaming ? connection.file : '';
+        elements.fileName.required = !deleting;
+        elements.fileDialogMessage.hidden = !deleting;
+        elements.fileDialogMessage.textContent = deleting
+          ? `删除「${connection.file}」及其中的映射？${hasDraft() ? '未保存的修改也会丢失。' : ''}` : '';
+        setStatus(elements.fileDialogStatus, '');
+        elements.fileDialog.showModal();
+        if (deleting) elements.cancelFileChange.focus();
+        else elements.fileName.select();
+      };
+
+      const submitFileChange = (event) => {
+        event.preventDefault();
+        if (fileAction === 'delete') return changeMapping({ action: fileAction, file: connection.file });
+        const baseName = elements.fileName.value.trim().replace(/\.json$/i, '');
+        if (!baseName || /[/\\]/.test(baseName)) {
+          setStatus(elements.fileDialogStatus, '请填写文件名，文件名中不能包含目录分隔符。', 'error');
+          return;
+        }
+        const name = `${baseName}.json`;
+        if (fileAction === 'create') return continueWithDraft(() => changeMapping({ action: 'create', file: name }));
+        if (name === connection.file) {
+          elements.fileDialog.close();
+          return;
+        }
+        return changeMapping({ action: fileAction, file: connection.file, new_name: name });
+      };
+
+      const renderOrder = (index) => {
+        elements.priorityList.replaceChildren(...pendingOrder.map((name) => fileOption(name)));
+        elements.priorityList.selectedIndex = index;
+        updateOrderControls();
+      };
+
+      const moveFile = (distance) => {
+        const index = elements.priorityList.selectedIndex;
+        const target = index + distance;
+        if (index < 0 || target < 0 || target >= pendingOrder.length) return;
+        const [name] = pendingOrder.splice(index, 1);
+        pendingOrder.splice(target, 0, name);
+        renderOrder(target);
+      };
+
+      elements.connectButton.addEventListener('click', () => continueWithDraft(connect));
+      elements.reloadButton.addEventListener('click', () => continueWithDraft(() => loadMapping()));
+      elements.mappingFile.addEventListener('change', () => {
+        const target = elements.mappingFile.value;
+        elements.mappingFile.value = connection.file ?? listOption;
+        return continueWithDraft(() => loadMapping(target));
+      });
+      elements.cancelDraft.addEventListener('click', () => resolveDraft('cancel'));
+      elements.discardDraft.addEventListener('click', () => resolveDraft('discard'));
+      elements.saveDraft.addEventListener('click', () => resolveDraft('save'));
+      elements.draftDialog.addEventListener('cancel', () => { afterDraft = undefined; });
+      elements.saveButton.addEventListener('click', saveMapping);
+      elements.createButton.addEventListener('click', () => openFileDialog('create'));
+      elements.orderButton.addEventListener('click', () => {
+        pendingOrder = [...connection.files];
+        setStatus(elements.orderDialogStatus, '');
+        renderOrder(0);
+        elements.orderDialog.showModal();
+      });
+      elements.renameButton.addEventListener('click', () => openFileDialog('rename'));
+      elements.deleteButton.addEventListener('click', () => openFileDialog('delete'));
+      elements.cancelFileChange.addEventListener('click', () => elements.fileDialog.close());
+      elements.fileForm.addEventListener('submit', submitFileChange);
+      elements.priorityList.addEventListener('change', updateOrderControls);
+      elements.moveUpButton.addEventListener('click', () => moveFile(-1));
+      elements.moveDownButton.addEventListener('click', () => moveFile(1));
+      elements.cancelOrderButton.addEventListener('click', () => elements.orderDialog.close());
+      elements.saveOrderButton.addEventListener('click', () => changeMapping({ action: 'reorder', file: connection.file ?? '', order: pendingOrder }));
+      elements.refreshStatsButton.addEventListener('click', loadStats);
+      window.addEventListener('beforeunload', () => {
+        window.clearInterval(statsTimer);
+      });
+      connect();
+    })();
+  </script>
+</body>
+</html>

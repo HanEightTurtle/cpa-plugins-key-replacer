@@ -1,0 +1,250 @@
+# CLIProxyAPI Keyword Replacer Plugin
+
+这是一个面向 CLIProxyAPI v8.1.20 起的动态库插件，不保留更早宿主的兼容分支。
+
+1. 使用 Go `regexp`（RE2）从协议文本字段中剥离匹配内容。
+2. 按模型通配符和入站协议向 system 或最后一条 user 内容注入文本。
+3. 按 JSON 映射替换请求中的正文、工具参数和工具结果，并在响应中反向恢复本轮命中的关键词。
+4. 在 CPA Manager Plus 的管理菜单中新增、编辑、重命名或删除映射文件，并查看 mask / unmask 统计。
+
+每个执行使用进入时的配置快照。插件用正文摘要识别 HTTP 钩子重放，通过响应和工具调用的标识关联 Codex 双工 WebSocket 的轮次。`request.complete` 释放在途状态。
+
+## 要求
+
+- 启用动态库插件的 [CLIProxyAPI v8.1.20](https://github.com/router-for-me/CLIProxyAPI/releases/tag/v8.1.20)，这是本版本的构建和验证基线
+- 管理页仅支持 [CPA Manager Plus v1.14.11](https://github.com/cpamp-hq/cpamp/releases/tag/v1.14.11)，需与插件 iframe 同源。
+- Go 1.26.10+
+- 可用的 C 编译器（Go `c-shared` 构建模式需要 CGO）
+- 动态库的 OS、架构及系统 C 库须与 CPA 运行环境兼容。此次 Linux 工具链构建的插件使用最高 `GLIBC_2.34` 符号版本，需要 glibc 2.34 或更高。CPA 自身 Linux release 的 glibc 基线为 2.17。插件的 glibc 依赖由插件构建环境决定，项目未承诺分发兼容 glibc 2.17 的插件。
+
+插件 v0.6.0 使用 C ABI 1，注册和热配置要求宿主 RPC schema 至少为 12，插件声明 schema 12。构建依赖 CPA v8.1.20 SDK 和 `github.com/MoeForge/moego v0.1.0-alpha.5`。前置钩子根据宿主的 `SourceFormat` 处理请求，后置鉴权钩子声明 `request_interceptor_omit_body_after`。非流式响应只处理 `Kind=execution`。
+
+## 构建与测试
+
+```bash
+make test
+node --test web/index.test.cjs
+make build
+```
+
+`make test` 默认运行 Go 竞态检测。测试工具链不支持 `-race` 时可运行 `make test TEST_FLAGS=`。`make test-web` 运行管理页的 node 测试（未安装 node 时跳过），`make test-all` 依次运行两者。`go test` 还会执行 `fuzz_test.go` 里的种子用例，需要长时间压测时用 `go test -fuzz=FuzzSplitDeliveryStable -fuzztime=30s .`。
+
+构建产物：
+
+- Linux：`bin/keyword-replacer.so`
+- macOS：`bin/keyword-replacer.dylib`
+- Windows：`bin/keyword-replacer.dll`
+
+安装到 CLIProxyAPI 插件目录：
+
+```bash
+make install PLUGIN_DIR=/path/to/CLIProxyAPI/plugins
+```
+
+安装使用 `sha256sum` 或 `shasum` 校验，请将 `PLUGIN_DIR` 指向插件根目录。产物在 `<GOOS>/<GOARCH>` 子目录内原子替换，例如 `plugins/linux/amd64/keyword-replacer.so`。
+
+## 默认行为与配置
+
+插件默认不带任何规则：除了 `config_path` 目录里的关键词映射，不会增删请求正文的任何内容。此前的两条内置规则已改为可选示例，需要时在 `rules` 中显式声明：
+
+- `remove-sensitive-markers`：从匹配模型的请求正文及工具结果中移除 `<private>...</private>`，模型范围为 `gpt-*`、`claude-*` 和 `gemini-*`。
+- `inject-policy`：向五种对话协议的 system 文本末尾追加 `Follow the organization policy.`。
+
+两者都记录在 [`config.example.yaml`](config.example.yaml) 的注释示例中。注意 `rules` 是整段替换：一旦提供，列表里没有的规则就不存在。
+
+完整示例见 [`config.example.yaml`](config.example.yaml)。核心结构如下：
+
+```yaml
+plugins:
+  enabled: true
+  dir: "plugins"
+  configs:
+    keyword-replacer:
+      enabled: true
+      priority: 100
+```
+
+默认从 CPA 容器内的 `/CLIProxyAPI/data/keyword-replacer` 加载映射。首次注册时若目录尚未建立，插件加载零条映射，管理页新增首个文件时建立目录。也可以将 [示例目录](keyword-replacer/) 复制到 CPA 的数据目录，或用 `config_path` 指定容器内的其他目录。
+
+用文件名说明每组映射的用途，例如 `旧客户端兼容.json`、`工具名替换.json`。每个文件的顶层直接写词对。
+
+```json
+{
+  "testin": "testout"
+}
+```
+
+插件在注册及每次 `plugin.reconfigure` 时按优先级合并目录第一层的普通 `.json` 文件。多个文件含有同一个原关键词时，采用排在最前的文件中的值。同一文件中的原关键词必须唯一。
+
+合并后，若不同原词指向同一个替换值，插件给这些值加上大写文件名（去掉 `.json`）和下划线。例如 `example.json` 中的 `"xyz": "abc"` 与 `other.json` 中的 `"lmn": "abc"` 会分别发给上游 `EXAMPLE_abc` 和 `OTHER_abc`。合并视图显示最终值，文件内保存原始词对。加前缀后仍重复时，配置会报错并列出冲突文件。
+
+管理页提交的修改立即生效。手动增删或修改文件后，可在 UI 中再次保存插件配置使其生效。
+
+### 执行顺序
+
+- 所有匹配的 `strip` 规则先执行，工具结果按 user 文本处理。工具调用参数只做字面量映射。
+- 所有匹配的 `inject` 规则随后执行。
+- 最后执行 `config_path` 目录中的字面量映射，并记录本次实际命中的映射供响应恢复。
+
+剥离阶段始终先于注入阶段，可以避免新注入的内容被同批剥离规则删除。
+
+### 自定义规则
+
+`rules` 就是全部规则，插件不再另有隐式规则；不提供时该列表为空。通用管理 UI 可编辑 `config_path`。
+
+规则通用字段：
+
+- `id`：可选；用于配置辨识。重复 ID 会导致配置被拒绝。
+- `type`：`strip` 或 `inject`。
+- `enabled`：可选，默认 `true`。
+- `scope.models`：模型通配符数组，支持 `*` 和 `?`；会同时匹配请求模型名和规范化模型名。省略表示所有模型。
+- `scope.protocols` 省略时匹配适用该操作的所有协议。
+
+协议名称：
+
+- `openai-chat`（也接受宿主原始值 `openai`）
+- `openai-responses`（也接受 `openai-response`）
+- `claude`
+- `gemini`
+- `interactions`
+- `openai-decisions`
+
+`strip` 字段：
+
+- `pattern`：Go RE2 正则表达式。匹配内容被替换为空字符串。
+- `target`：`all`、`system`、`user` 或 `assistant`；默认 `all`。
+
+Go RE2 保证线性时间匹配，不支持反向引用和前后查找等非 RE2 特性；无效表达式会在 `plugin.register` 或 `plugin.reconfigure` 阶段被拒绝。
+
+`inject` 字段：
+
+- `text`：注入文本。
+- `target`：`system`（默认）或 `last-user`。
+- `position`：`prepend` 或 `append`，默认 `append`。
+- `separator`：已有文本与注入文本之间的分隔符，默认两个换行；显式设置为 `""` 可不加分隔符。
+
+如果目标文本字段已经包含完整的注入文本，该规则不会再次插入。`last-user` 只检查选中的最后一条 user 消息，包含该消息的各个文本 part。
+
+`config_path` 字段：
+
+- 可选字符串，默认 `/CLIProxyAPI/data/keyword-replacer`，可由 CPA Manager Plus 的通用配置编辑器设置。
+- 指向 CLIProxyAPI 容器内可读的映射目录，建议使用绝对路径。
+- 每份 JSON 的顶层是字符串到字符串的映射对象。
+
+热配置校验失败时，进程继续使用上一次成功加载的配置。已经读取或创建过的当前目录丢失时，即使原先是空目录，热重载也会报错，映射管理接口返回 HTTP 409 `config_unavailable`。恢复目录后，需要重新读取目录修订号。切换到缺失路径会保留上一次配置。切换到现有空目录会清空生效映射。
+
+## 映射目录的限制与自愈
+
+- 目录第一层最多 64 个 `.json` 文件，合计不超过 32 MiB，合并后最多 200000 条映射。超出时插件拒绝加载并在管理接口返回 409 `config_unavailable`，避免在 CPA 进程内把内存吃光。
+- 合并视图超过 4 MiB 时不返回正文，响应带 `"truncated": true`；单文件超过 4 MiB 仍可重命名、排序、删除，只是不能在面板里编辑。
+- 目录锁等待上限为 1 秒，超时返回 409 `mapping_busy`；文件系统不支持 `flock`（部分 FUSE、SMB、NFS 挂载）时降级为不带跨进程锁继续工作。
+- 无法解析的 `.order.pending` 会被改名为 `.order.pending.rejected*` 并继续按磁盘现状加载；仍被暂存目录持有的文件会先抢救为 `recovered-N.json`。一小时后仍无人引用的 `.keyword-replacer-txn-*` 目录和 `.keyword-replacer.tmp-*` 文件会被清理。
+
+## CPA Manager Plus 管理菜单
+
+插件启用后会注册一个 `Keyword Replacer` 菜单，页面地址为：
+
+```text
+/v0/resource/plugins/keyword-replacer/settings
+```
+
+CPAMP v1.14.11 会在插件菜单中以 iframe 加载页面。登录同源的 CPAMP 时启用“记住密码”，插件页会读取该版本写入的 `cli-proxy-auth` v2 登录信息，向同源 Management API 发送 `Authorization: Bearer`。在 Manager Server 模式下，管理代理负责将通过鉴权的插件请求转发给 CPA。登录失效时可回到 CPAMP 重新登录。
+
+文件清单先显示，可立即从下拉框选择文件。页面同时异步读取默认的只读合并预览，预览包括完整的当前生效映射。选择文件后，晚到的预览会被忽略。已有草稿时，切换文件、新增、重新加载均可选择保存并继续、放弃并继续或取消。保存遇到冲突、超时或网络失败时保留草稿，并暂停后续操作。放弃时，目标操作成功后才替换文本。重命名和调整顺序会保留草稿，删除确认会提示该文件有未保存的修改。
+
+用“调整顺序”上移或下移文件，越靠上优先级越高。文件顺序保存在 `.order` 中。手动添加的未列名文件按文件名排在指定顺序之后。管理页新增文件追加到末尾，重命名保留原位，删除最后一份后写入 `[]`。
+
+多个插件进程共享目录时，注册、热加载、管理读取和提交通过同一把目录锁串行访问。Linux 和 macOS 锁定目录描述符，Windows 使用基于目录标识的命名互斥锁。操作中的 `.order.pending` 记录文件身份、摘要和计划顺序，后续访问会恢复中断的操作。新文件落盘、重命名和发布暂存记录分别使用 Linux `renameat2(RENAME_NOREPLACE)`、macOS `renamex_np(RENAME_EXCL)`、Windows `MoveFileW`。目标被占用时保留竞争文件，原文件还原到原名。恢复重命名时，如果旧名已被外部新文件占用，插件会核对暂存文件身份，在目标名可用时完成原重命名。两个名称都被占用时，插件保留暂存数据并报告冲突。管理写入需要目录写权限和文件系统对原生不覆盖移动的支持。
+
+插件自有管理接口
+
+- `GET /v0/management/keyword-replacer/mapping-files?view=list` 返回目录 `config_path`、按优先级排序的 `files` 和目录 `revision`。默认 GET 返回完整的只读生效映射 `content`。用 `?file=<URL 编码的文件名>` 读取选中的文件及其字节数 `size`。选中超过 4 MiB 的文件时返回 `editable:false` 和 `content:null`，仍可重命名、删除和排序。
+- `POST /v0/management/keyword-replacer/mapping-files` 接收 `action` 和 `revision`。`create`、`update`、`rename`、`delete` 用 `file` 指定文件。`create` 可附 `content`，默认创建 `{}`。`update` 需要 `content`，`rename` 需要 `new_name`。`reorder` 用 `order` 提交从高到低的完整文件名列表，可用 `file` 指定响应选中的文件。成功后返回新目录状态。修订号过期返回 HTTP 409 `config_changed`，目标同名返回 HTTP 409 `file_exists`。
+- `GET /v0/management/keyword-replacer/stats` 读取当前进程的统计。
+
+4 MiB 是单份可编辑正文的字节上限。上传正文超限时返回 HTTP 413。磁盘上的合法大文件仍参与运行时匹配、目录修订和操作前的合并校验。单文件保存与独立排序使用单文件原子替换。
+
+统计口径：
+
+- `mask_operations` 统计实际命中字面量映射的新请求或双工新轮次，同一正文的钩子重放只计一次。
+- `unmask_operations`：实际完成反向恢复的非流式响应数或流式响应分块数。
+- `active_requests` 统计当前保留重放或恢复状态的请求数。
+- `mapping_count`：当前进程已加载的映射数。
+
+统计只在内存中累计，进程重启后归零。
+
+## 协议载荷处理
+
+| 入站协议 | 文本和工具字段 |
+| --- | --- |
+| OpenAI Chat `openai` | 消息正文、refusal 和 reasoning 文本，助手 `tool_calls` 和 `function_call` 参数，`role: tool` / `function` 的结果。 |
+| OpenAI Responses `openai-response` | instructions、消息、refusal、reasoning 的可见 summary / content，function / custom / MCP 调用与结果，以及 shell 命令和 stdout / stderr。 |
+| Claude `claude` | system 和消息正文，`tool_use.input`、`tool_result.content` 及对应的 MCP 调用。完整 thinking、redacted thinking 和签名增量透传，客户端可原样回传签名块。 |
+| Gemini `gemini` | system instruction、parts 文本、`functionCall.args` 和 `functionResponse.response`，同时识别 snake_case 与原生 `partialArgs`。缺失角色优先从有效的函数调用或结果对象推断，其次按上下文交替推断。 |
+| Interactions `interactions` | `system_instruction`（原生接口使用字符串）、嵌套输入与输出步骤、`function_call.arguments` 和 `function_result.result`，包括步骤内的参数增量。 |
+
+工具的 JSON 参数和结构化结果按字符串值处理，保留 JSON 键、数值精度、协议工具名、`id` / `type`、调用标识、签名及原生媒体字段。业务 JSON 中同名的 `id` / `type` 值也按标识处理。字符串形式的合法 JSON 对象或数组命中后可能重新排版。Responses 的 `function_call_output.output` 支持协议定义的字符串和内容 part 数组。`/responses/compact` 与普通 Responses 请求共用同一文本管道：映射和规则在压缩摘要生成前生效；宿主返回的压缩胶囊是不透明密文，客户端回放时由宿主展开后再次进入该管道。
+
+`openai-decisions` 处理已知的输入文本及 `questions[].instructions`。显式注入规则可给各问题追加提示或向最后一条用户输入追加文本。选项值、问题名和结构化答案原样交付。`openai-speech` 仅映射请求 `text`。
+
+## 自动跳过
+
+下列请求不执行剥离、注入或字面量替换：
+
+- 请求路径以 `/images/generations` 结尾的图像生成请求。
+- 请求路径以 `/images/edits` 结尾的图像编辑请求。
+- `metadata.source` 为 `plugin_host_model_callback` 的嵌套主机模型回调请求。
+
+上述判定使用宿主提供的 `request_path` 和 `source` 元数据。`/responses/compact` 不再跳过，按 OpenAI Responses 请求处理。字面量映射在协议 JSON 解码后执行，引号、反斜杠和换行均按实际字符匹配。空白或未知的 `SourceFormat`、音频、视频、图像、通用二进制及 multipart 载荷直接透传。
+
+## 无需重启的热配置
+
+CPA 的通用插件配置 API 会保存配置并异步触发 `plugin.reconfigure`，进程无需重启：
+
+```bash
+curl -X PUT \
+  http://127.0.0.1:8317/v0/management/plugins/keyword-replacer/config \
+  -H "Authorization: Bearer <MANAGEMENT_KEY>" \
+  -H "Content-Type: application/json" \
+  --data-binary @plugin-config.json
+```
+
+也可使用：
+
+- `GET /v0/management/plugins/keyword-replacer/config`：读取当前配置。
+- `PATCH /v0/management/plugins/keyword-replacer/config`：浅合并顶层字段。
+- `PUT /v0/management/plugins/keyword-replacer/config`：完整替换插件配置。
+
+管理接口同时接受 `X-Management-Key: <MANAGEMENT_KEY>`。更新只影响后续新请求；已在途请求继续使用进入时缓存的转换和响应恢复方案。
+
+示例 `plugin-config.json`：
+
+```json
+{
+  "enabled": true,
+  "priority": 100,
+  "config_path": "/CLIProxyAPI/data/keyword-replacer"
+}
+```
+
+## 响应恢复与流式限制
+
+- 支持非流式 JSON、裸 JSON 流帧及 SSE。SSE 分帧保留控制行、换行格式和事件顺序，支持一个块含多个事件或一个事件横跨多个块。待拼接的 SSE 数据上限为 1 MiB，超限后原样送出，清除文本恢复前缀，并在下个事件边界恢复处理。超限前暂存的参数增量按原顺序交付，受影响的参数槽随后原样透传。
+- CPA 的 Scanner 执行器会去掉行尾和空行。插件在确认字段边界后补回换行，并用空行分隔事件。流开头的注释或 `id:` 可能包含形似字段的文本，此时会等待后续字段或实际行尾。独立心跳后收到完整的终止记录时会直接送出。
+- JSON 工具参数按调用分开组装。参数闭合后，只累加 delta 的客户端也能得到完整的恢复结果。SSE 暂存相关事件直到参数闭合，原始和改写输出合计最多保留 1 MiB，达到上限时按原顺序释放原始事件。每轮最多跟踪 128 个并行工具字段，未闭合参数合计最多暂存 1 MiB。超限时该调用的后续参数透传，完整结果快照仍可独立恢复。断连或取消会丢弃尚未闭合的暂存数据。
+- 普通正文和自由文本自定义工具输入即时交付。对于 `testin → testout`，分块收到 `test`、`out` 时可以还原为 `test`、`in`。对于 `private → public`，已送出的 `pub` 无法撤回，因此 `pub`、`lic` 两个自由文本 delta 会保留上游拼写。完整的 `.done` 或结果快照可以恢复原词。每轮最多跟踪 128 个即时文本字段，每个字段最多保留 4 KiB 的前缀。
+- Codex WebSocket 的相同正文可以开启独立新轮次。有明确父响应的续轮可以继承 `response.completed`、`response.done` 或 `response.incomplete` 记录的映射。重叠响应按响应 ID、已绑定的 item ID 或可唯一确定的 `stream_id` 归属。归属不明时保留原文，避免套用另一轮映射。每连接最多保留 128 个父响应。
+- 宿主可给同一 WebSocket 的后续轮次分配新 `RequestID`。这类续轮和跨 HTTP 请求的续轮按 `CallerScope`、协议、请求模型、执行模型与配置快照隔离。Responses 需要上游回显相同的 `previous_response_id`，Interactions 使用 `previous_interaction_id`。缺少调用方标识或执行器剥离了 Responses 父 ID 时，只还原该执行本身命中的映射。重复加载同一配置保留继承关系，实际切换配置会开启新的范围。进程缓存最多 1024 个父响应映射，保留 30 分钟。
+- 改写正文时清除 `Content-Length`、`Content-MD5` 和 `ETag`。可恢复的文本流在宿主的头初始化回调阶段清理这些头。
+- 在途状态最多保留 4096 个请求。新请求进入时定期回收已闲置 30 分钟的记录，持续收到分块会刷新活跃时间。达到容量上限时新请求原样通过（不再返回 HTTP 503），已有请求继续恢复。单个双工连接最多保留 128 个待关联或尚未结束的轮次，一轮的工具参数字节合计上限为 8 MiB（跨轮共享），超限后该调的后续参数透传。
+- 请求体无法解析为 JSON 对象时原样放行；缺 `RequestID` 时同样放行，不会因为插件自身的问题让请求失败。
+- 独立的 `[DONE]` 块会优先释放已暂存并完成还原的帧，并补齐行结束符，避免别名直接落到客户端。
+
+## 官方参考
+
+- [CLIProxyAPI 插件示例](https://github.com/router-for-me/CLIProxyAPI/tree/v8.1.20/examples/plugin)
+- [请求生命周期插件示例](https://github.com/router-for-me/CLIProxyAPI/tree/v8.1.20/examples/plugin/request-lifecycle)
+- [插件 ABI 方法定义](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.20/sdk/pluginabi/types.go)
+- [插件 API 类型定义](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.20/sdk/pluginapi/types.go)
+- [官方插件配置 API](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.20/internal/api/handlers/management/plugins.go)
+- [官方协议格式标识](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.20/sdk/translator/formats.go)
