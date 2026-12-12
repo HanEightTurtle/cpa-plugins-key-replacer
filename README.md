@@ -1,6 +1,6 @@
 # CLIProxyAPI Keyword Replacer Plugin
 
-这是一个面向 CLIProxyAPI v8.1.20 起的动态库插件，不保留更早宿主的兼容分支。
+这是一个面向 CLIProxyAPI v8.1.20 起的动态库插件，并在 v8.1.22 上使用 schema 13 的请求体省略能力。
 
 1. 使用 Go `regexp`（RE2）从协议文本字段中剥离匹配内容。
 2. 按模型通配符和入站协议向 system 或最后一条 user 内容注入文本。
@@ -11,13 +11,13 @@
 
 ## 要求
 
-- 启用动态库插件的 [CLIProxyAPI v8.1.20](https://github.com/router-for-me/CLIProxyAPI/releases/tag/v8.1.20)，这是本版本的构建和验证基线
+- 兼容启用动态库插件的 [CLIProxyAPI v8.1.20](https://github.com/router-for-me/CLIProxyAPI/releases/tag/v8.1.20) 及更高版本，[v8.1.22](https://github.com/router-for-me/CLIProxyAPI/releases/tag/v8.1.22) 是本版本的构建和验证基线
 - 管理页仅支持 [CPA Manager Plus v1.14.11](https://github.com/cpamp-hq/cpamp/releases/tag/v1.14.11)，需与插件 iframe 同源。
 - Go 1.26.10+
 - 可用的 C 编译器（Go `c-shared` 构建模式需要 CGO）
 - 动态库的 OS、架构及系统 C 库须与 CPA 运行环境兼容。此次 Linux 工具链构建的插件使用最高 `GLIBC_2.34` 符号版本，需要 glibc 2.34 或更高。CPA 自身 Linux release 的 glibc 基线为 2.17。插件的 glibc 依赖由插件构建环境决定，项目未承诺分发兼容 glibc 2.17 的插件。
 
-插件 v0.6.0 使用 C ABI 1，注册和热配置要求宿主 RPC schema 至少为 12，插件声明 schema 12。构建依赖 CPA v8.1.20 SDK 和 `github.com/MoeForge/moego v0.1.0-alpha.5`。前置钩子根据宿主的 `SourceFormat` 处理请求，后置鉴权钩子声明 `request_interceptor_omit_body_after`。非流式响应只处理 `Kind=execution`。
+插件 v0.7.0 使用 C ABI 1，注册时按宿主 RPC schema 自适应：v8.1.20 使用 schema 12，v8.1.22 使用 schema 13，最低要求 schema 12。构建依赖 CPA v8.1.22 SDK 和 `github.com/MoeForge/moego v0.1.0-alpha.5`。前置钩子根据宿主的 `SourceFormat` 处理请求，后置鉴权钩子声明 `request_interceptor_omit_body_after`；在 schema 13 宿主上，响应和流式头初始化钩子还会声明 `response_interceptor_omit_request_bodies` 与 `stream_chunk_omit_request_bodies_on_header_init`。这些钩子只使用响应正文和缓存的轮次状态，不依赖原始或改写后的请求体，因此 v8.1.22 宿主不再复制和传输这些大字段。非流式响应只处理 `Kind=execution`。
 
 ## 构建与测试
 
@@ -242,9 +242,9 @@ curl -X PUT \
 
 ## 官方参考
 
-- [CLIProxyAPI 插件示例](https://github.com/router-for-me/CLIProxyAPI/tree/v8.1.20/examples/plugin)
-- [请求生命周期插件示例](https://github.com/router-for-me/CLIProxyAPI/tree/v8.1.20/examples/plugin/request-lifecycle)
-- [插件 ABI 方法定义](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.20/sdk/pluginabi/types.go)
-- [插件 API 类型定义](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.20/sdk/pluginapi/types.go)
-- [官方插件配置 API](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.20/internal/api/handlers/management/plugins.go)
-- [官方协议格式标识](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.20/sdk/translator/formats.go)
+- [CLIProxyAPI 插件示例](https://github.com/router-for-me/CLIProxyAPI/tree/v8.1.22/examples/plugin)
+- [请求生命周期插件示例](https://github.com/router-for-me/CLIProxyAPI/tree/v8.1.22/examples/plugin/request-lifecycle)
+- [插件 ABI 方法定义](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.22/sdk/pluginabi/types.go)
+- [插件 API 类型定义](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.22/sdk/pluginapi/types.go)
+- [官方插件配置 API](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.22/internal/api/handlers/management/plugins.go)
+- [官方协议格式标识](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.22/sdk/translator/formats.go)

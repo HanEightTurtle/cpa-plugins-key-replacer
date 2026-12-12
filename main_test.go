@@ -118,7 +118,8 @@ func TestStreamChunkRestoreAndCompletion(t *testing.T) {
 			body = "data: {\"delta\":\"testout\",\"type\":\"response.output_text.delta\"}\n\n"
 			want = "data: {\"delta\":\"testin\",\"type\":\"response.output_text.delta\"}\n\n"
 		}
-		// Schema 11 payload calls may omit OriginalRequest, RequestBody, and HistoryChunks.
+		// The hooks must not depend on OriginalRequest or RequestBody: schema 13
+		// lets the host omit them from response and stream header-init calls.
 		raw, errMarshal := json.Marshal(map[string]any{
 			"RequestID": "request-stream", "SourceFormat": protocolOpenAIResponses,
 			"Body":       []byte(body),
@@ -188,11 +189,21 @@ func TestRegistrationDeclaresAllRequiredCapabilities(t *testing.T) {
 		!got.Capabilities.ManagementAPI {
 		t.Fatalf("missing capability: %+v", got.Capabilities)
 	}
+	if !got.Capabilities.ResponseInterceptorOmitRequestBodies ||
+		!got.Capabilities.StreamChunkOmitRequestBodiesOnHeaderInit {
+		t.Fatalf("missing schema-13 request-body omission: %+v", got.Capabilities)
+	}
 	wire := decodeEnvelopeResult[struct {
 		Capabilities map[string]bool `json:"capabilities"`
 	}](t, raw)
 	if !wire.Capabilities["request_interceptor_omit_body_after"] {
 		t.Fatal("registration must opt out of the after-auth request body")
+	}
+	if !wire.Capabilities["response_interceptor_omit_request_bodies"] {
+		t.Fatal("registration must opt out of response request bodies")
+	}
+	if !wire.Capabilities["stream_chunk_omit_request_bodies_on_header_init"] {
+		t.Fatal("registration must opt out of stream header-init request bodies")
 	}
 	for _, capability := range []string{
 		"request_interceptor_omit_body_before",
@@ -332,14 +343,14 @@ func TestConfigureRejectsInvalidRules(t *testing.T) {
 	}
 }
 
-func TestLifecycleRequiresSchema12(t *testing.T) {
+func TestLifecycleNegotiatesSchemaVersion(t *testing.T) {
 	for _, method := range []string{pluginabi.MethodPluginRegister, pluginabi.MethodPluginReconfigure} {
-		for _, version := range []uint32{11, 12, 13} {
+		for _, version := range []uint32{11, 12, 13, 14} {
 			t.Run(fmt.Sprintf("%s/%d", method, version), func(t *testing.T) {
 				setTestConfig(t, defaultPluginConfig())
 				raw, _ := json.Marshal(lifecycleRequest{SchemaVersion: version})
 				result, err := handleMethod(method, raw)
-				if version < 12 {
+				if version < minimumRPCSchemaVersion {
 					if err == nil {
 						t.Fatal("accepted a pre-8.1.20 RPC contract")
 					}
@@ -348,9 +359,18 @@ func TestLifecycleRequiresSchema12(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				wantSchema := version
+				if wantSchema > rpcSchemaVersion {
+					wantSchema = rpcSchemaVersion
+				}
+				wantOmitBodies := wantSchema >= pluginabi.SchemaVersionResponseInterceptorOmitRequestBodies
 				reg := decodeEnvelopeResult[registration](t, result)
-				if reg.SchemaVersion != pluginabi.SchemaVersion || !reg.Capabilities.RequestInterceptorOmitBodyAfter {
+				if reg.SchemaVersion != wantSchema || !reg.Capabilities.RequestInterceptorOmitBodyAfter {
 					t.Fatalf("incorrect registration: %+v", reg)
+				}
+				if reg.Capabilities.ResponseInterceptorOmitRequestBodies != wantOmitBodies ||
+					reg.Capabilities.StreamChunkOmitRequestBodiesOnHeaderInit != wantOmitBodies {
+					t.Fatalf("schema %d body omission = %+v, want %v", wantSchema, reg.Capabilities, wantOmitBodies)
 				}
 			})
 		}
@@ -394,6 +414,7 @@ func setTestConfig(t *testing.T, cfg pluginConfig) {
 	previousSweep := state.nextSweep
 	previousMasks := state.maskOperations.Swap(0)
 	previousUnmasks := state.unmaskOperations.Swap(0)
+	previousHostSchema := state.hostSchema.Swap(rpcSchemaVersion)
 	state.config.Store(&compiled)
 	state.active = make(map[string]*requestState)
 	state.nextSweep = time.Time{}
@@ -401,6 +422,7 @@ func setTestConfig(t *testing.T, cfg pluginConfig) {
 	t.Cleanup(func() {
 		state.mu.Lock()
 		state.config.Store(previousConfig)
+		state.hostSchema.Store(previousHostSchema)
 		state.mappingDir = previousDirectory
 		state.active = previousActive
 		state.nextSweep = previousSweep

@@ -66,14 +66,18 @@ import (
 
 const (
 	pluginID      = "keyword-replacer"
-	pluginVersion = "0.6.0"
+	pluginVersion = "0.7.0"
 	pluginAuthor  = "HanEightTurtle"
 	// CPA rejects a registration whose metadata omits the repository, so this
 	// field must stay a URL even for a private or local-only repository.
 	pluginRepository = "https://github.com/HanEightTurtle/cpa-plugins-key-replacer"
-	// Target the CPA v8.1.20 contract and refuse older hosts instead of carrying
-	// compatibility branches for pre-8.1.20 schemas.
-	rpcSchemaVersion = pluginabi.SchemaVersion
+	// minimumRPCSchemaVersion keeps the binary loadable on CPA v8.1.20, while
+	// rpcSchemaVersion is the newest contract compiled into the plugin. The
+	// registration reports the lower of the host and plugin schema versions so
+	// a v8.1.22 host gets schema 13 request-body omission and a v8.1.20 host
+	// keeps the schema 12 contract.
+	minimumRPCSchemaVersion uint32 = 12
+	rpcSchemaVersion               = pluginabi.SchemaVersion
 )
 
 var bodyDependentHeaders = []string{"Content-Length", "Content-MD5", "ETag"}
@@ -84,6 +88,7 @@ var state = pluginState{active: make(map[string]*requestState)}
 
 type pluginState struct {
 	config           atomic.Pointer[compiledConfig]
+	hostSchema       atomic.Uint32
 	mappingDir       mappingDirectoryState // guarded by configFileMu
 	maskOperations   atomic.Uint64
 	unmaskOperations atomic.Uint64
@@ -162,12 +167,14 @@ type registration struct {
 }
 
 type registrationCapability struct {
-	RequestInterceptor              bool `json:"request_interceptor"`
-	RequestInterceptorOmitBodyAfter bool `json:"request_interceptor_omit_body_after,omitempty"`
-	RequestLifecyclePlugin          bool `json:"request_lifecycle_plugin"`
-	ResponseInterceptor             bool `json:"response_interceptor"`
-	StreamChunkInterceptor          bool `json:"response_stream_interceptor"`
-	ManagementAPI                   bool `json:"management_api"`
+	RequestInterceptor                       bool `json:"request_interceptor"`
+	RequestInterceptorOmitBodyAfter          bool `json:"request_interceptor_omit_body_after,omitempty"`
+	RequestLifecyclePlugin                   bool `json:"request_lifecycle_plugin"`
+	ResponseInterceptor                      bool `json:"response_interceptor"`
+	ResponseInterceptorOmitRequestBodies     bool `json:"response_interceptor_omit_request_bodies,omitempty"`
+	StreamChunkInterceptor                   bool `json:"response_stream_interceptor"`
+	StreamChunkOmitRequestBodiesOnHeaderInit bool `json:"stream_chunk_omit_request_bodies_on_header_init,omitempty"`
+	ManagementAPI                            bool `json:"management_api"`
 }
 
 func main() {}
@@ -273,9 +280,10 @@ func defaultPluginConfig() pluginConfig {
 }
 
 func configure(req lifecycleRequest) error {
-	if req.SchemaVersion < rpcSchemaVersion {
-		return fmt.Errorf("%s requires host schema version %d or newer", pluginID, rpcSchemaVersion)
+	if req.SchemaVersion < minimumRPCSchemaVersion {
+		return fmt.Errorf("%s requires host schema version %d or newer", pluginID, minimumRPCSchemaVersion)
 	}
+	state.hostSchema.Store(req.SchemaVersion)
 
 	configFileMu.Lock()
 	defer configFileMu.Unlock()
@@ -379,8 +387,28 @@ func (cfg compiledConfig) withMappings(replacements []replacementRule) (compiled
 }
 
 func pluginRegistration() registration {
+	schemaVersion := state.hostSchema.Load()
+	if schemaVersion == 0 || schemaVersion > rpcSchemaVersion {
+		schemaVersion = rpcSchemaVersion
+	}
+	capabilities := registrationCapability{
+		RequestInterceptor: true,
+		// The after-auth hook is a no-op; only the before-auth hook needs the body.
+		RequestInterceptorOmitBodyAfter: true,
+		RequestLifecyclePlugin:          true,
+		ResponseInterceptor:             true,
+		StreamChunkInterceptor:          true,
+		ManagementAPI:                   true,
+	}
+	if schemaVersion >= pluginabi.SchemaVersionResponseInterceptorOmitRequestBodies {
+		// Both hooks only read the response/chunk body and cached turn state;
+		// original and rewritten request bodies are not needed after the
+		// before-auth hook. Schema 13 lets the host skip cloning and sending them.
+		capabilities.ResponseInterceptorOmitRequestBodies = true
+		capabilities.StreamChunkOmitRequestBodiesOnHeaderInit = true
+	}
 	return registration{
-		SchemaVersion: rpcSchemaVersion,
+		SchemaVersion: schemaVersion,
 		Metadata: pluginapi.Metadata{
 			Name:             pluginID,
 			Version:          pluginVersion,
@@ -395,15 +423,7 @@ func pluginRegistration() registration {
 				},
 			},
 		},
-		Capabilities: registrationCapability{
-			RequestInterceptor: true,
-			// The after-auth hook is a no-op; only the before-auth hook needs the body.
-			RequestInterceptorOmitBodyAfter: true,
-			RequestLifecyclePlugin:          true,
-			ResponseInterceptor:             true,
-			StreamChunkInterceptor:          true,
-			ManagementAPI:                   true,
-		},
+		Capabilities: capabilities,
 	}
 }
 

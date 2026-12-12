@@ -1,3 +1,8 @@
 /bin/
+/temp/
 /.codegraph/
+/coverage.out
+*.test
 /cliproxyapi-keyword-replacer
+# Local-only collaboration notes (also listed in .git/info/exclude).
+/AGENTS.md
