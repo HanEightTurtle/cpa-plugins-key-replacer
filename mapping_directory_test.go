@@ -31,7 +31,8 @@ func loadReplacementMappings(configPath string) ([]replacementRule, error) {
 	if err != nil {
 		return nil, err
 	}
-	return snapshot.merge(snapshot.priority, "", "", nil)
+	rules, _, err := snapshot.merge(snapshot.priority, "", "", nil)
+	return rules, err
 }
 
 func writeMappingTestFile(t *testing.T, dir, name, content string) {

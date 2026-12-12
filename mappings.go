@@ -98,6 +98,13 @@ func orderedMappingFiles(names, priority []string) []string {
 }
 
 func mergeMappingFiles(dir string, names []string, read func(string) ([]replacementRule, error)) ([]replacementRule, error) {
+	mappings, _, err := mergeMappingFilesWithSources(dir, names, read)
+	return mappings, err
+}
+
+// mergeMappingFilesWithSources also reports which file supplied each effective
+// request keyword, so management warnings can name the source file.
+func mergeMappingFilesWithSources(dir string, names []string, read func(string) ([]replacementRule, error)) ([]replacementRule, map[string]string, error) {
 	type fileMapping struct {
 		rule replacementRule
 		file string
@@ -109,14 +116,14 @@ func mergeMappingFiles(dir string, names []string, read func(string) ([]replacem
 		path := filepath.Join(dir, name)
 		fragment, err := read(name)
 		if err != nil {
-			return nil, fmt.Errorf("load mapping file %q: %w", path, err)
+			return nil, nil, fmt.Errorf("load mapping file %q: %w", path, err)
 		}
 		for _, rule := range fragment {
 			if _, exists := seenRequests[rule.Request]; exists {
 				continue
 			}
 			if err := rule.validate(); err != nil {
-				return nil, fmt.Errorf("mapping %q in %q: %w", rule.Request, path, err)
+				return nil, nil, fmt.Errorf("mapping %q in %q: %w", rule.Request, path, err)
 			}
 			seenRequests[rule.Request] = struct{}{}
 			upstreamCounts[rule.Upstream]++
@@ -125,29 +132,50 @@ func mergeMappingFiles(dir string, names []string, read func(string) ([]replacem
 	}
 
 	if len(selected) > maxMappings {
-		return nil, fmt.Errorf("config_path directory %q defines %d mappings, the limit is %d", dir, len(selected), maxMappings)
+		return nil, nil, fmt.Errorf("config_path directory %q defines %d mappings, the limit is %d", dir, len(selected), maxMappings)
+	}
+
+	// A filename becomes part of the upstream value when several files share a
+	// replacement. Sanitize it so punctuation cannot leak into what the model
+	// sees, and disambiguate sanitized collisions deterministically.
+	prefixes := make(map[string]string)
+	usedPrefixes := make(map[string]string)
+	for _, mapping := range selected {
+		if upstreamCounts[mapping.rule.Upstream] <= 1 {
+			continue
+		}
+		if _, exists := prefixes[mapping.file]; exists {
+			continue
+		}
+		prefix := safeMappingPrefix(mapping.file)
+		if other, exists := usedPrefixes[prefix]; exists && other != mapping.file {
+			prefix += "_" + mappingPrefixHash(mapping.file)
+		}
+		usedPrefixes[prefix] = mapping.file
+		prefixes[mapping.file] = prefix
 	}
 
 	mappings := make([]replacementRule, 0, len(selected))
+	sources := make(map[string]string, len(selected))
 	upstreams := make(map[string]fileMapping, len(selected))
 	for _, mapping := range selected {
 		rule := mapping.rule
 		if upstreamCounts[rule.Upstream] > 1 {
-			prefix := strings.ToUpper(strings.TrimSuffix(mapping.file, ".json"))
-			rule.Upstream = prefix + "_" + rule.Upstream
+			rule.Upstream = prefixes[mapping.file] + "_" + rule.Upstream
 			if err := rule.validate(); err != nil {
-				return nil, fmt.Errorf("mapping %q in %q after adding the filename prefix: %w", rule.Request, mapping.file, err)
+				return nil, nil, fmt.Errorf("mapping %q in %q after adding the filename prefix: %w", rule.Request, mapping.file, err)
 			}
 		}
 		if prior, exists := upstreams[rule.Upstream]; exists {
-			return nil, fmt.Errorf("upstream keyword %q for %q in %q and %q in %q still makes restoration ambiguous after applying filename prefixes",
+			return nil, nil, fmt.Errorf("upstream keyword %q for %q in %q and %q in %q still makes restoration ambiguous after applying filename prefixes",
 				rule.Upstream, prior.rule.Request, prior.file, rule.Request, mapping.file)
 		}
 		upstreams[rule.Upstream] = mapping
+		sources[rule.Request] = mapping.file
 		mappings = append(mappings, rule)
 	}
 	slices.SortFunc(mappings, func(a, b replacementRule) int { return strings.Compare(a.Request, b.Request) })
-	return mappings, nil
+	return mappings, sources, nil
 }
 
 func parseMappingFile(reader io.Reader) ([]replacementRule, error) {

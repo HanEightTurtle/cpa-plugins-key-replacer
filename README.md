@@ -76,7 +76,28 @@ plugins:
 
 插件在注册及每次 `plugin.reconfigure` 时按优先级合并目录第一层的普通 `.json` 文件。多个文件含有同一个原关键词时，采用排在最前的文件中的值。同一文件中的原关键词必须唯一。
 
-合并后，若不同原词指向同一个替换值，插件给这些值加上大写文件名（去掉 `.json`）和下划线。例如 `example.json` 中的 `"xyz": "abc"` 与 `other.json` 中的 `"lmn": "abc"` 会分别发给上游 `EXAMPLE_abc` 和 `OTHER_abc`。合并视图显示最终值，文件内保存原始词对。加前缀后仍重复时，配置会报错并列出冲突文件。
+合并后，若不同原词指向同一个替换值，插件给这些值加上大写文件名（去掉 `.json`）和下划线。文件名中的非字母/数字字符会替换成 `_`，避免 `$`、空格、引号等进入模型可见值；消毒后的前缀冲突时追加文件名短哈希。例如 `example.json` 中的 `"xyz": "abc"` 与 `other.json` 中的 `"lmn": "abc"` 会分别发给上游 `EXAMPLE_abc` 和 `OTHER_abc`。合并视图显示最终值，文件内保存原始词对。加前缀后仍重复时，配置会报错并列出冲突文件。
+
+
+### 推荐值生成
+
+管理页默认以只读表格展示映射，支持搜索和每页 100 条分页；点击“编辑”才进入原始 JSON 编辑框。推荐值生成有两种入口：
+
+- 批量生成：左侧输入每行一个需要保护的字符串，点击“生成推荐”后在右侧以 `原词 → 推荐值` 展示，并附两侧风险和冲突；确认“批量添加”后写入当前文件，不逐条勾选。
+- 整文件生成：对当前文件的所有原词生成推荐值，先展示预览，确认后替换所有可替换条目；不可用或冲突条目自动跳过。
+
+生成规则：仅支持 ASCII；等长；字母换成同类字母并保留大小写，数字换成数字，其他字符（包括 `-`）原样原位；所有可替换位置都会变化。相同输入和 `nonce` 生成相同结果，“换一批”只增加 `nonce`。单次最多 500 条，单条最多 4096 字节；含中文或其他非 ASCII 字符的条目会报错，整文件生成时跳过。
+
+冲突处理：右侧重复或批次内重复视为硬冲突，不能添加；右侧等于另一个左侧只提示；左侧已存在时提示覆盖或实际生效文件。批量添加和整文件替换在确认后直接写入当前文件，写入前会先做预览。
+
+### 风险提示
+
+管理页在合并视图和选中文件时会检查生效映射或文件内映射，并返回 `warnings`、`warning_count` 和 `warnings_truncated`。每条提示带来源文件名 `file`（合并视图显示实际生效、即优先级最高的文件）、首尾脱敏预览，并区分两侧：
+
+- `request_risks`：还原值（左侧原词）的风险。还原进入 tool 参数后，这些字符可能被下游解释。
+- `upstream_risks`：模型可见值（右侧替换值）的风险。模型把它写进未加引号的工具参数时，这些字符可能被解释或截断。
+
+风险分为 `shell`（shell 元字符或空白）、`quoting`（引号或反斜杠）、`control`（控制字符或换行）、`unicode`（组合、格式、不可见字符或非 ASCII 符号）。提示不阻塞保存，也不构成工具安全保证：同一个 token 在不同工具里是否安全取决于模型如何引用和工具如何解析。最多返回 100 条，`warning_count` 是总数，`warnings_truncated` 表示是否省略了后续条目。
 
 管理页提交的修改立即生效。手动增删或修改文件后，可在 UI 中再次保存插件配置使其生效。
 
@@ -150,7 +171,7 @@ Go RE2 保证线性时间匹配，不支持反向引用和前后查找等非 RE2
 
 CPAMP v1.14.11 会在插件菜单中以 iframe 加载页面。登录同源的 CPAMP 时启用“记住密码”，插件页会读取该版本写入的 `cli-proxy-auth` v2 登录信息，向同源 Management API 发送 `Authorization: Bearer`。在 Manager Server 模式下，管理代理负责将通过鉴权的插件请求转发给 CPA。登录失效时可回到 CPAMP 重新登录。
 
-文件清单先显示，可立即从下拉框选择文件。页面同时异步读取默认的只读合并预览，预览包括完整的当前生效映射。选择文件后，晚到的预览会被忽略。已有草稿时，切换文件、新增、重新加载均可选择保存并继续、放弃并继续或取消。保存遇到冲突、超时或网络失败时保留草稿，并暂停后续操作。放弃时，目标操作成功后才替换文本。重命名和调整顺序会保留草稿，删除确认会提示该文件有未保存的修改。
+文件清单先显示，可立即从下拉框选择文件。页面同时异步读取默认的只读合并预览，预览包括完整的当前生效映射。合并视图或选中文件的编辑框上方会显示风险提示；提示只用于排查，不阻止保存。选择文件后，晚到的预览会被忽略。已有草稿时，切换文件、新增、重新加载均可选择保存并继续、放弃并继续或取消。保存遇到冲突、超时或网络失败时保留草稿，并暂停后续操作。放弃时，目标操作成功后才替换文本。重命名和调整顺序会保留草稿，删除确认会提示该文件有未保存的修改。
 
 用“调整顺序”上移或下移文件，越靠上优先级越高。文件顺序保存在 `.order` 中。手动添加的未列名文件按文件名排在指定顺序之后。管理页新增文件追加到末尾，重命名保留原位，删除最后一份后写入 `[]`。
 
@@ -158,9 +179,10 @@ CPAMP v1.14.11 会在插件菜单中以 iframe 加载页面。登录同源的 CP
 
 插件自有管理接口
 
-- `GET /v0/management/keyword-replacer/mapping-files?view=list` 返回目录 `config_path`、按优先级排序的 `files` 和目录 `revision`。默认 GET 返回完整的只读生效映射 `content`。用 `?file=<URL 编码的文件名>` 读取选中的文件及其字节数 `size`。选中超过 4 MiB 的文件时返回 `editable:false` 和 `content:null`，仍可重命名、删除和排序。
-- `POST /v0/management/keyword-replacer/mapping-files` 接收 `action` 和 `revision`。`create`、`update`、`rename`、`delete` 用 `file` 指定文件。`create` 可附 `content`，默认创建 `{}`。`update` 需要 `content`，`rename` 需要 `new_name`。`reorder` 用 `order` 提交从高到低的完整文件名列表，可用 `file` 指定响应选中的文件。成功后返回新目录状态。修订号过期返回 HTTP 409 `config_changed`，目标同名返回 HTTP 409 `file_exists`。
+- `GET /v0/management/keyword-replacer/mapping-files?view=list` 返回目录 `config_path`、按优先级排序的 `files` 和目录 `revision`。默认 GET 返回完整的只读生效映射 `content`，并带 `warnings`、`warning_count`、`warnings_truncated`。用 `?file=<URL 编码的文件名>` 读取选中的文件及其字节数 `size`，响应同样带风险提示。选中超过 4 MiB 的文件时返回 `editable:false`、`content:null` 且不检查该文件的风险，但仍可重命名、删除和排序；合并视图仍会检查这些映射。
+- `POST /v0/management/keyword-replacer/mapping-files` 接收 `action` 和 `revision`。`create`、`update`、`rename`、`delete` 用 `file` 指定文件。`create` 可附 `content`，默认创建 `{}`。`update` 需要 `content`，`rename` 需要 `new_name`。`reorder` 用 `order` 提交从高到低的完整文件名列表，可用 `file` 指定响应选中的文件。成功后返回新目录状态，包含同上的风险提示字段。修订号过期返回 HTTP 409 `config_changed`，目标同名返回 HTTP 409 `file_exists`。
 - `GET /v0/management/keyword-replacer/stats` 读取当前进程的统计。
+- `POST /v0/management/keyword-replacer/recommend` 接收 `{file, overwrite, items:[{value, nonce}]}`，返回推荐替换值、两侧风险和冲突。`items` 最多 500 条，单条 `value` 最多 4096 字节；`overwrite` 用于整文件生成，忽略“原词已存在”和同文件旧替换值冲突。
 
 4 MiB 是单份可编辑正文的字节上限。上传正文超限时返回 HTTP 413。磁盘上的合法大文件仍参与运行时匹配、目录修订和操作前的合并校验。单文件保存与独立排序使用单文件原子替换。
 

@@ -243,8 +243,8 @@ func (snapshot mappingEditorSnapshot) checkUnchanged() error {
 	return nil
 }
 
-func (snapshot mappingEditorSnapshot) merge(order []string, replaced, original string, content []byte) ([]replacementRule, error) {
-	return mergeMappingFiles(snapshot.dir, order, func(name string) ([]replacementRule, error) {
+func (snapshot mappingEditorSnapshot) merge(order []string, replaced, original string, content []byte) ([]replacementRule, map[string]string, error) {
+	return mergeMappingFilesWithSources(snapshot.dir, order, func(name string) ([]replacementRule, error) {
 		if name == replaced {
 			if content != nil {
 				rules, err := parseMappingFile(bytes.NewReader(content))
@@ -275,11 +275,11 @@ func (snapshot mappingEditorSnapshot) publish(cfg *compiledConfig) (*compiledCon
 	if snapshot.dirInfo == nil && state.mappingDir.present {
 		return cfg, mappingDirectoryMissing(snapshot.dir)
 	}
-	mappings, err := snapshot.merge(snapshot.priority, "", "", nil)
+	mappings, sources, err := snapshot.merge(snapshot.priority, "", "", nil)
 	if err != nil {
 		return cfg, err
 	}
-	compiled, err := cfg.withMappings(mappings)
+	compiled, err := cfg.withMappings(mappings, sources)
 	if err != nil {
 		return cfg, err
 	}
@@ -347,6 +347,7 @@ func (snapshot mappingEditorSnapshot) document(cfg *compiledConfig, selected str
 		return doc, nil
 	}
 	if selected == "" {
+		doc.Warnings, doc.WarningCount, doc.WarningsTruncated = warningsForCompiled(cfg)
 		content := mergedMappingPreview(cfg)
 		if len(*content) > maxMappingFileSize {
 			// The panel cannot render this; report it instead of shipping a
@@ -373,6 +374,9 @@ func (snapshot mappingEditorSnapshot) document(cfg *compiledConfig, selected str
 		doc.Editable = true
 		value := string(content)
 		doc.Content = &value
+		if rules, errParse := parseMappingFile(bytes.NewReader(content)); errParse == nil {
+			doc.Warnings, doc.WarningCount, doc.WarningsTruncated = warningsForReplacements(rules, selected)
+		}
 	}
 	return doc, nil
 }

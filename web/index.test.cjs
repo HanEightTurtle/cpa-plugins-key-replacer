@@ -43,23 +43,34 @@ function editor(storage = storedAuth()) {
     },
     clearTimeout: (timer) => timers.delete(timer)
   };
+  const createNode = (tagName = 'div') => ({
+    tagName,
+    children: [],
+    options: [],
+    value: '',
+    textContent: '',
+    className: '',
+    hidden: false,
+    disabled: false,
+    checked: false,
+    open: false,
+    type: '',
+    colSpan: 1,
+    appendChild(child) { this.children.push(child); return child; },
+    addEventListener(name, callback) { this[name] = callback; },
+    setAttribute(name, value) { this[name] = value; },
+    replaceChildren(...options) { this.options = options; this.children = options; },
+    showModal() { this.open = true; },
+    close() { this.open = false; },
+    focus() {},
+    select() {}
+  });
   const element = (key) => {
-    if (!elements.has(key)) {
-      elements.set(key, {
-        value: '',
-        addEventListener(name, callback) { this[name] = callback; },
-        setAttribute(name, value) { this[name] = value; },
-        replaceChildren(...options) { this.options = options; },
-        showModal() { this.open = true; },
-        close() { this.open = false; },
-        focus() {},
-        select() {}
-      });
-    }
+    if (!elements.has(key)) elements.set(key, createNode());
     return elements.get(key);
   };
   vm.runInNewContext(script, {
-    window, document: { getElementById: element, createElement: () => ({}) },
+    window, document: { getElementById: element, createElement: (tag) => createNode(tag) },
     localStorage: { getItem(key) { assert.equal(key, 'cli-proxy-auth'); return storage; } },
     URL, Headers, TextDecoder, TextEncoder, AbortController,
     fetch: (path, options) => new Promise((resolve, reject) => {
@@ -112,7 +123,9 @@ async function editing() {
   await reading;
   ui.preview.reply(200, documentData('list', '', '{}'));
   await settle();
+  ui.element('editToggleButton').click();
   ui.element('editor').value = draft;
+  assert.equal(ui.element('saveButton').disabled, false);
   return ui;
 }
 
@@ -158,6 +171,8 @@ test('a listing can select a large file or a small file without loading the merg
   ui.last().reply(200, documentData('list', second, original));
   await small;
   assert.equal(ui.element('editor').value, original);
+  assert.equal(ui.element('editToggleButton').disabled, false);
+  ui.element('editToggleButton').click();
   assert.equal(ui.element('saveButton').disabled, false);
   ui.element('editor').value = draft;
   ui.preview.reply(200, documentData('stale', '', '{}'));
@@ -310,4 +325,130 @@ test('the default merged preview appears asynchronously and is read-only', async
   assert.equal(ui.element('editor').value, original);
   assert.equal(ui.element('editor').readOnly, true);
   assert.equal(ui.element('saveButton').disabled, true);
+});
+
+test('risky mappings render an advisory warning panel', async () => {
+  const ui = await connected();
+  assert.equal(ui.element('warningPanel').hidden, true);
+  ui.preview.reply(200, {
+    ...documentData('list', '', original),
+    warnings: [
+      {
+        request_preview: 'CA…0>',
+        upstream_preview: 'Br…29',
+        request_risks: ['shell', 'quoting'],
+        upstream_risks: ['unicode']
+      },
+      {
+        file: 'other.json',
+        request_preview: 'a…z',
+        upstream_preview: 'b…c',
+        request_risks: ['shell']
+      }
+    ],
+    warning_count: 3,
+    warnings_truncated: true
+  });
+  await settle();
+  assert.equal(ui.element('warningPanel').hidden, false);
+  assert.match(ui.element('warningSummary').textContent, /共 3 条/);
+  assert.match(ui.element('warningSummary').textContent, /显示前 2 条/);
+  const items = ui.element('warningList').options;
+  assert.equal(items.length, 2);
+  assert.match(items[0].textContent, /shell 元字符/);
+  assert.match(items[0].textContent, /Unicode 异常/);
+  assert.match(items[1].textContent, /other\.json/);
+
+  const reading = select(ui, first);
+  ui.last().reply(200, { ...documentData('first', first, original), warnings: [], warning_count: 0 });
+  await reading;
+  assert.equal(ui.element('warningPanel').hidden, true);
+});
+
+test('the default view is a read-only mapping table and edit mode reveals the editor', async () => {
+  const ui = await connected();
+  ui.preview.reply(200, documentData('list', '', original));
+  await settle();
+  assert.equal(ui.element('editor').hidden, true);
+  assert.equal(ui.element('displayPanel').hidden, false);
+  const rows = ui.element('mappingTableBody').options;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].children[1].textContent, 'old');
+  assert.equal(rows[0].children[2].textContent, 'value');
+  ui.element('mappingSearch').value = 'old';
+  ui.element('mappingSearch').input();
+  assert.equal(ui.element('mappingTableBody').options.length, 1);
+
+  const reading = select(ui, first);
+  ui.last().reply(200, documentData('first', first, original));
+  await reading;
+  ui.element('editToggleButton').click();
+  assert.equal(ui.element('editor').hidden, false);
+  assert.equal(ui.element('displayPanel').hidden, true);
+  assert.equal(ui.element('saveButton').disabled, false);
+});
+
+test('batch quick add previews recommendations and writes the selected file', async () => {
+  const ui = await connected();
+  const reading = select(ui, first);
+  ui.last().reply(200, documentData('first', first, original));
+  await reading;
+  ui.preview.reply(200, documentData('list', '', '{}'));
+  await settle();
+
+  ui.element('quickInput').value = 'Secret$1\nAnother2';
+  ui.element('quickGenerateButton').click();
+  const recommendRequest = ui.last();
+  assert.equal(recommendRequest.path, '/v0/management/keyword-replacer/recommend');
+  assert.deepEqual(JSON.parse(recommendRequest.body), {
+    file: first,
+    overwrite: false,
+    items: [{ value: 'Secret$1', nonce: 0 }, { value: 'Another2', nonce: 0 }]
+  });
+  recommendRequest.reply(200, { items: [
+    { request: 'Secret$1', upstream: 'Tq7ret$1', request_risks: ['shell'], upstream_risks: ['shell'] },
+    { request: 'Another2', upstream: 'Bnoter2' }
+  ] });
+  await settle();
+  assert.equal(ui.element('quickTableBody').options.length, 2);
+  assert.equal(ui.element('quickAddButton').disabled, false);
+
+  ui.element('quickAddButton').click();
+  const content = `${JSON.stringify({ old: 'value', 'Secret$1': 'Tq7ret$1', Another2: 'Bnoter2' }, null, 2)}\n`;
+  const post = assertPost(ui, { action: 'update', file: first, revision: 'first', content });
+  post.reply(200, documentData('saved', first, content));
+  await settle();
+  assert.equal(ui.element('quickPreview').hidden, true);
+  assert.equal(ui.element('quickInput').value, '');
+});
+
+test('whole-file recommendation previews replacements and confirms the update', async () => {
+  const ui = await connected();
+  const reading = select(ui, first);
+  ui.last().reply(200, documentData('first', first, original));
+  await reading;
+  ui.preview.reply(200, documentData('list', '', '{}'));
+  await settle();
+
+  ui.element('wholeFileButton').click();
+  const recommendRequest = ui.last();
+  assert.equal(recommendRequest.path, '/v0/management/keyword-replacer/recommend');
+  assert.deepEqual(JSON.parse(recommendRequest.body), {
+    file: first,
+    overwrite: true,
+    items: [{ value: 'old', nonce: 0 }]
+  });
+  recommendRequest.reply(200, { items: [
+    { request: 'old', upstream: 'pvg', request_risks: [], upstream_risks: [] }
+  ] });
+  await settle();
+  assert.equal(ui.element('recommendDialog').open, true);
+  assert.equal(ui.element('recommendTableBody').options.length, 1);
+
+  ui.element('recommendConfirm').click();
+  const content = `${JSON.stringify({ old: 'pvg' }, null, 2)}\n`;
+  const post = assertPost(ui, { action: 'update', file: first, revision: 'first', content });
+  post.reply(200, documentData('saved', first, content));
+  await settle();
+  assert.equal(ui.element('recommendDialog').open, false);
 });

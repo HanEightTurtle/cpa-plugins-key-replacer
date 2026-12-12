@@ -48,14 +48,17 @@ type nativeResourceRoute struct {
 }
 
 type mappingConfigDocument struct {
-	ConfigPath string   `json:"config_path"`
-	File       string   `json:"file"`
-	Files      []string `json:"files"`
-	Content    *string  `json:"content"`
-	Editable   bool     `json:"editable"`
-	Truncated  bool     `json:"truncated,omitempty"`
-	Size       int64    `json:"size"`
-	Revision   string   `json:"revision"`
+	ConfigPath        string           `json:"config_path"`
+	File              string           `json:"file"`
+	Files             []string         `json:"files"`
+	Content           *string          `json:"content"`
+	Editable          bool             `json:"editable"`
+	Truncated         bool             `json:"truncated,omitempty"`
+	Size              int64            `json:"size"`
+	Revision          string           `json:"revision"`
+	Warnings          []mappingWarning `json:"warnings,omitempty"`
+	WarningCount      int              `json:"warning_count,omitempty"`
+	WarningsTruncated bool             `json:"warnings_truncated,omitempty"`
 }
 
 type statisticsDocument struct {
@@ -91,6 +94,11 @@ func registerManagement() ([]byte, error) {
 			Method:      http.MethodGet,
 			Path:        bridgeBasePath + "/stats",
 			Description: "Read in-memory mask and unmask statistics.",
+		},
+		{
+			Method:      http.MethodPost,
+			Path:        bridgeBasePath + "/recommend",
+			Description: "Preview shape-preserving replacement values for protected strings.",
 		},
 	}
 	return okEnvelope(nativeManagementRegistration{
@@ -149,6 +157,13 @@ func handleManagement(raw []byte) ([]byte, error) {
 	case requestPath == managementStatsPath &&
 		method == http.MethodGet:
 		return okEnvelope(managementJSONResponse(http.StatusOK, currentStatistics()))
+	case requestPath == managementRecommendPath &&
+		method == http.MethodPost:
+		if len(req.Body) > maxManagementBodyBytes {
+			return okEnvelope(managementErrorResponse(http.StatusRequestEntityTooLarge, "request_too_large",
+				fmt.Sprintf("the request body exceeds the %d byte limit", maxManagementBodyBytes)))
+		}
+		return handleRecommendation(req.Body)
 	default:
 		return okEnvelope(managementErrorResponse(http.StatusNotFound, "route_not_found", "management route not found"))
 	}
@@ -321,7 +336,7 @@ func updateMappingConfigDocument(raw []byte) (mappingConfigDocument, *mappingUpd
 		}
 		priority = change.Order
 	}
-	if _, err := snapshot.merge(priority, replaced, original, content); err != nil {
+	if _, _, err := snapshot.merge(priority, replaced, original, content); err != nil {
 		if errors.Is(err, errMappingFileChanged) {
 			return mappingConfigDocument{}, &mappingUpdateError{http.StatusConflict, "config_changed", err.Error()}
 		}

@@ -107,9 +107,10 @@ func init() {
 }
 
 type pluginConfig struct {
-	Rules      []orderedRule `json:"rules" yaml:"rules"`
-	ConfigPath string        `json:"config_path" yaml:"config_path"`
-	mappings   []replacementRule
+	Rules          []orderedRule `json:"rules" yaml:"rules"`
+	ConfigPath     string        `json:"config_path" yaml:"config_path"`
+	mappings       []replacementRule
+	mappingSources map[string]string
 }
 
 type replacementRule struct {
@@ -132,11 +133,12 @@ func (rule replacementRule) validate() error {
 }
 
 type compiledConfig struct {
-	configPath  string
-	ruleDigest  [sha256.Size]byte
-	rules       *keywordMatcher
-	stripRules  []compiledStripRule
-	injectRules []compiledInjectRule
+	configPath     string
+	ruleDigest     [sha256.Size]byte
+	rules          *keywordMatcher
+	stripRules     []compiledStripRule
+	injectRules    []compiledInjectRule
+	mappingSources map[string]string
 }
 
 type compiledRule struct {
@@ -318,7 +320,7 @@ func configure(req lifecycleRequest) error {
 			return mappingDirectoryMissing(cfg.ConfigPath)
 		}
 	}
-	cfg.mappings, err = snapshot.merge(snapshot.priority, "", "", nil)
+	cfg.mappings, cfg.mappingSources, err = snapshot.merge(snapshot.priority, "", "", nil)
 	if err != nil {
 		return err
 	}
@@ -349,7 +351,7 @@ func compileConfig(cfg pluginConfig) (compiledConfig, error) {
 		return compiledConfig{}, err
 	}
 	base := compiledConfig{configPath: mappingDirectory(cfg.ConfigPath), ruleDigest: sha256.Sum256(definition), stripRules: stripRules, injectRules: injectRules}
-	return base.withMappings(cfg.mappings)
+	return base.withMappings(cfg.mappings, cfg.mappingSources)
 }
 
 // The CPA watcher can reconfigure a plugin with identical settings while a
@@ -357,13 +359,14 @@ func compileConfig(cfg pluginConfig) (compiledConfig, error) {
 // Both writers hold configFileMu.
 func publishConfig(next *compiledConfig) {
 	current := state.config.Load()
-	if current != nil && current.configPath == next.configPath && current.ruleDigest == next.ruleDigest && current.rules.sameRules(next.rules) {
+	if current != nil && current.configPath == next.configPath && current.ruleDigest == next.ruleDigest &&
+		current.rules.sameRules(next.rules) && sameMappingSources(current.mappingSources, next.mappingSources) {
 		return
 	}
 	state.config.Store(next)
 }
 
-func (cfg compiledConfig) withMappings(replacements []replacementRule) (compiledConfig, error) {
+func (cfg compiledConfig) withMappings(replacements []replacementRule, sources map[string]string) (compiledConfig, error) {
 	rules := make([]compiledRule, 0, len(replacements))
 	seenRequests := make(map[string]struct{}, len(replacements))
 	seenUpstreams := make(map[string]struct{}, len(replacements))
@@ -383,6 +386,7 @@ func (cfg compiledConfig) withMappings(replacements []replacementRule) (compiled
 	}
 
 	cfg.rules = newMatcher(rules)
+	cfg.mappingSources = sources
 	return cfg, nil
 }
 

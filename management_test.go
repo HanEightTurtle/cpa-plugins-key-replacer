@@ -28,13 +28,14 @@ func TestManagementRegistrationDeclaresEditorAndStats(t *testing.T) {
 		t.Fatal(errHandle)
 	}
 	got := decodeEnvelopeResult[nativeManagementRegistration](t, responseRaw)
-	if len(got.Routes) != 3 {
-		t.Fatalf("management routes = %+v, want 3", got.Routes)
+	if len(got.Routes) != 4 {
+		t.Fatalf("management routes = %+v, want 4", got.Routes)
 	}
 	wantRoutes := map[string]string{
 		"bridge GET mapping":  http.MethodGet + " /" + pluginID + "/mapping-files",
 		"bridge POST mapping": http.MethodPost + " /" + pluginID + "/mapping-files",
 		"bridge GET stats":    http.MethodGet + " /" + pluginID + "/stats",
+		"bridge recommend":    http.MethodPost + " /" + pluginID + "/recommend",
 	}
 	seenRoutes := make(map[string]bool, len(got.Routes))
 	for _, route := range got.Routes {

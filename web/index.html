@@ -265,6 +265,151 @@
       font-size: 12px;
     }
 
+    .warnings {
+      margin: 0 0 12px;
+      padding: 11px 12px;
+      border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--line));
+      border-radius: 9px;
+      background: color-mix(in srgb, var(--warning) 8%, var(--panel));
+    }
+
+    .warnings[hidden] { display: none; }
+
+    .warning-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--warning);
+    }
+
+    .warning-list {
+      max-height: 220px;
+      margin: 8px 0 0;
+      padding-left: 18px;
+      overflow: auto;
+      color: var(--text);
+      font-size: 12px;
+    }
+
+    .warning-list li {
+      margin: 4px 0;
+      overflow-wrap: anywhere;
+    }
+
+    .warning-note {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    button[hidden] { display: none; }
+
+    .search-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .search-row input {
+      flex: 1 1 220px;
+      min-width: 0;
+      padding: 7px 9px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--panel-soft);
+      color: var(--text);
+      font: inherit;
+    }
+
+    .table-wrap {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      overflow: auto;
+      max-height: 430px;
+    }
+
+    .mapping-table {
+      width: 100%;
+      border-collapse: collapse;
+      font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .mapping-table th,
+    .mapping-table td {
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+    }
+
+    .mapping-table th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: var(--panel-soft);
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .mapping-table tr:last-child td { border-bottom: 0; }
+    .mapping-table .cell-index { width: 52px; color: var(--muted); }
+    .mapping-table .empty { padding: 22px 12px; text-align: center; color: var(--muted); }
+    .mapping-table input[type="checkbox"] { margin: 2px 0 0; }
+
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 9px;
+    }
+
+    .quick-add {
+      margin-top: 14px;
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--panel-soft);
+    }
+
+    .quick-add h3 { margin: 0; font-size: 14px; }
+    .quick-add .quick-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 9px;
+    }
+    .quick-add textarea { min-height: 96px; }
+    .quick-add .table-wrap { margin-top: 10px; background: var(--panel); }
+
+    .dialog-wide { width: min(1100px, calc(100% - 32px)); }
+    .dialog-table { max-height: 52vh; }
+    .dialog-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 0;
+    }
+    .dialog-toolbar .muted { margin-left: auto; }
+
+    .risk-chip {
+      display: inline-block;
+      padding: 1px 6px;
+      border: 1px solid color-mix(in srgb, var(--warning) 40%, var(--line));
+      border-radius: 999px;
+      color: var(--warning);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .conflict-list { margin: 0; padding-left: 16px; color: var(--warning); }
+    .conflict-list li { margin: 2px 0; }
+
     .status {
       min-height: 22px;
       margin-top: 10px;
@@ -289,6 +434,368 @@
       .stats { grid-template-columns: 1fr; }
       .toolbar { align-items: flex-start; }
     }
+
+    /* Full-width workspace layout */
+    .page {
+      width: min(1560px, 100%);
+      padding: 20px;
+    }
+
+    .hero {
+      margin-bottom: 14px;
+      align-items: center;
+    }
+
+    .connection-bar {
+      margin-top: 0;
+      padding: 12px 16px;
+    }
+
+    .connection-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .connection-copy {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .connection-copy .muted {
+      overflow-wrap: anywhere;
+    }
+
+    .connection-bar .status {
+      margin-top: 6px;
+      min-height: 0;
+    }
+
+    .dashboard {
+      display: grid;
+      grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+      gap: 16px;
+      margin-top: 14px;
+      align-items: stretch;
+    }
+
+    .dashboard .panel + .panel {
+      margin-top: 0;
+    }
+
+    .stats-panel .panel-body {
+      padding: 14px 16px;
+    }
+
+    .stats-panel .stats {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .stats-panel .stat {
+      padding: 10px 12px;
+    }
+
+    .stats-panel .stat-value {
+      font-size: 22px;
+      margin-top: 1px;
+    }
+
+    .stats-panel .note {
+      margin-top: 10px;
+      padding: 8px 10px;
+    }
+
+    .tips-panel .panel-body {
+      padding: 14px 16px;
+    }
+
+    .tips {
+      margin: 9px 0 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.65;
+    }
+
+    .tips li { margin: 5px 0; }
+
+    .mapping-panel {
+      margin-top: 14px;
+    }
+
+    .mapping-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .mapping-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1 1 360px;
+      min-width: 0;
+    }
+
+    .mapping-bar .path {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .mapping-bar .actions {
+      flex: 0 1 auto;
+      justify-content: flex-end;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .mapping-main {
+      min-width: 0;
+    }
+
+    .mapping-main .table-wrap {
+      max-height: min(62vh, 620px);
+    }
+
+    .workspace .quick-add {
+      width: 390px;
+      max-width: 100%;
+      margin: 0;
+      align-self: start;
+      max-height: min(76vh, 760px);
+      overflow: auto;
+      box-shadow: var(--shadow);
+    }
+
+    .workspace .quick-add h3 {
+      font-size: 14px;
+    }
+
+    .quick-add .quick-head {
+      display: block;
+    }
+
+    .quick-add .quick-head .muted {
+      display: block;
+      margin-top: 3px;
+      line-height: 1.45;
+    }
+
+    .quick-list {
+      margin-top: 10px;
+      max-height: 360px;
+      overflow: auto;
+      border-top: 1px solid var(--line);
+      padding-top: 9px;
+    }
+
+    .quick-item {
+      padding: 9px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      margin-bottom: 8px;
+    }
+
+    .quick-item:last-child { margin-bottom: 0; }
+
+    .quick-item label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+    }
+
+    .quick-pair {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+      font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .quick-pair code {
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .quick-arrow { color: var(--muted); }
+    .quick-meta {
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .quick-meta.conflict { color: var(--warning); }
+
+    .quick-add {
+      margin-top: 16px;
+    }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .quick-input-pane {
+      min-width: 0;
+    }
+
+    .quick-input-pane textarea {
+      min-height: 148px;
+    }
+
+    .quick-results-pane {
+      min-width: 0;
+      padding-left: 18px;
+      border-left: 1px solid var(--line);
+    }
+
+    .quick-results-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .quick-results-head h3 {
+      margin: 0;
+      font-size: 14px;
+    }
+
+    .quick-results-head .muted {
+      margin-left: auto;
+    }
+
+    .quick-results {
+      max-height: 340px;
+      overflow: auto;
+      border-top: 1px solid var(--line);
+      padding-top: 6px;
+    }
+
+    .quick-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px;
+      padding: 6px 4px;
+      border-bottom: 1px solid var(--line);
+      font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .quick-row:last-child { border-bottom: 0; }
+
+    .quick-row code {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .quick-row .quick-meta {
+      flex: 1 0 100%;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    .quick-row .quick-meta.conflict { color: var(--warning); }
+    .quick-row.long {
+      padding: 10px 12px;
+      margin: 6px 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+    }
+    .quick-row.skipped { opacity: 0.6; }
+    .quick-empty {
+      padding: 24px 10px;
+      border: 1px dashed var(--line);
+      border-radius: 8px;
+      text-align: center;
+    }
+    .quick-empty[hidden] { display: none; }
+
+    .mapping-table {
+      table-layout: fixed;
+    }
+
+    .mapping-table th,
+    .mapping-table td {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .mapping-table .col-index { width: 52px; }
+    .mapping-table .col-request { width: 46%; }
+    .mapping-table .col-upstream { width: auto; }
+
+    .main-table th:first-child,
+    .main-table td:first-child {
+      white-space: nowrap;
+    }
+
+    .recommend-table th:nth-child(1),
+    .recommend-table th:nth-child(2),
+    .recommend-table th:nth-child(3) { width: 23%; }
+    .recommend-table th:nth-child(4),
+    .recommend-table th:nth-child(5) { width: 15.5%; }
+    .recommend-table tr.skipped td { color: var(--muted); }
+
+    @media (max-width: 900px) {
+      .dashboard { grid-template-columns: 1fr; }
+      .quick-grid { grid-template-columns: 1fr; }
+      .quick-results-pane {
+        padding-left: 0;
+        border-left: 0;
+        border-top: 1px solid var(--line);
+        padding-top: 14px;
+      }
+    }
+
+    @media (max-width: 800px) {
+      .page { padding: 14px; }
+      .stats-panel .stats { grid-template-columns: 1fr 1fr; }
+      .mapping-bar { align-items: flex-start; }
+      .mapping-bar .actions { justify-content: flex-start; }
+      .mapping-bar .path { white-space: normal; }
+    }
+
+    @media (max-width: 480px) {
+      .stats-panel .stats { grid-template-columns: 1fr; }
+      .connection-main { align-items: flex-start; }
+      .connection-copy { display: block; }
+      .quick-head { display: block; }
+      .quick-head .muted { display: block; max-width: none; text-align: left; margin-top: 4px; }
+    }
   </style>
 </head>
 <body>
@@ -296,88 +803,151 @@
     <header class="hero">
       <div>
         <h1>Keyword Replacer</h1>
-        <p class="muted">编辑映射文件并查看当前进程内的 mask / unmask 统计。</p>
+        <p class="muted">查看生效映射、生成替换值，并查看当前进程内的 mask / unmask 统计。</p>
       </div>
-      <span class="badge" id="connectionBadge">未连接</span>
     </header>
 
-    <section class="panel">
-      <div class="panel-body">
-        <h2>管理会话</h2>
-        <p class="muted">自动复用 CPAMP 当前登录态，无需在插件页面再次输入密码或管理密钥。</p>
-        <div class="connection-row">
-          <span class="muted">请在同源的 CPAMP v1.14.11 登录页启用“记住密码”。</span>
+    <section class="panel connection-bar">
+      <div class="connection-main">
+        <div class="connection-copy">
+          <strong>管理会话</strong>
+          <span class="muted">自动复用 CPAMP 当前登录态，无需在插件页面再次输入密码或管理密钥；请在 CPAMP v1.14.11 登录页启用“记住密码”。</span>
+        </div>
+        <div class="actions">
+          <span class="badge" id="connectionBadge">未连接</span>
           <button id="connectButton" type="button">重新连接</button>
         </div>
-        <div id="connectionStatus" class="status" role="status" aria-live="polite"></div>
       </div>
+      <div id="connectionStatus" class="status" role="status" aria-live="polite"></div>
     </section>
 
-    <div class="grid" style="margin-top: 18px">
-      <section class="panel">
+    <div class="dashboard">
+      <section class="panel stats-panel">
         <div class="panel-head">
-          <h2>关键词映射</h2>
+          <h2>运行统计</h2>
+          <button class="secondary" id="refreshStatsButton" type="button" disabled>刷新</button>
         </div>
         <div class="panel-body">
-          <div class="toolbar">
-            <div class="path" id="configPath">连接后显示 config_path</div>
-            <div class="actions">
-              <button class="secondary" id="reloadButton" type="button" disabled>重新加载</button>
-              <button id="saveButton" type="button" disabled>校验并保存</button>
+          <div class="stats">
+            <div class="stat">
+              <span class="stat-label">Mask 请求</span>
+              <strong class="stat-value" id="maskOperations">—</strong>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Unmask 响应/分块</span>
+              <strong class="stat-value" id="unmaskOperations">—</strong>
+            </div>
+            <div class="stat">
+              <span class="stat-label">当前在途请求</span>
+              <strong class="stat-value" id="activeRequests">—</strong>
+            </div>
+            <div class="stat">
+              <span class="stat-label">已加载映射</span>
+              <strong class="stat-value" id="loadedMappings">—</strong>
             </div>
           </div>
-          <div class="toolbar file-toolbar">
+          <div class="note">统计从当前插件进程启动后累计，不持久化。流式响应按实际发生恢复的分块计数。</div>
+          <div id="statsStatus" class="status" role="status" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section class="panel tips-panel">
+        <div class="panel-body">
+          <h2>保存与使用提示</h2>
+          <ul class="tips">
+            <li>保存前会校验 JSON、空关键词和重复上游值；写入成功后立即热更新后续请求。</li>
+            <li>批量生成仅支持 ASCII；字母/数字换成同类字符，特殊字符原样原位。</li>
+            <li>整文件替换会直接写回当前文件；确认前请先核对预览，必要时保留原文件副本。</li>
+            <li>风险提示只用于排查，不阻止保存；跨侧冲突只提示，重复替换值会阻止添加。</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel mapping-panel">
+      <div class="panel-head">
+        <h2>关键词映射</h2>
+      </div>
+      <div class="panel-body">
+        <div class="mapping-bar">
+          <div class="mapping-bar-left">
             <select id="mappingFile" aria-label="映射文件" hidden disabled></select>
-            <div class="actions">
-              <button class="secondary" id="createButton" type="button" disabled>新增文件</button>
-              <button class="secondary" id="orderButton" type="button" disabled>调整顺序</button>
-              <button class="secondary" id="renameButton" type="button" disabled>重命名</button>
-              <button class="secondary" id="deleteButton" type="button" disabled>删除</button>
+            <span class="path" id="configPath">连接后显示 config_path</span>
+          </div>
+          <div class="actions">
+            <button class="secondary" id="createButton" type="button" disabled>新增文件</button>
+            <button class="secondary" id="orderButton" type="button" disabled>调整顺序</button>
+            <button class="secondary" id="renameButton" type="button" disabled>重命名</button>
+            <button class="secondary" id="deleteButton" type="button" disabled>删除</button>
+            <button class="secondary" id="wholeFileButton" type="button" disabled hidden>整文件生成推荐值</button>
+            <button class="secondary" id="editToggleButton" type="button" disabled>编辑</button>
+            <button class="secondary" id="reloadButton" type="button" disabled>重新加载</button>
+            <button id="saveButton" type="button" disabled hidden>校验并保存</button>
+          </div>
+        </div>
+
+        <div id="warningPanel" class="warnings" hidden>
+          <div class="warning-head">
+            <strong>词条风险提示</strong>
+            <span id="warningSummary" class="muted"></span>
+          </div>
+          <ul id="warningList" class="warning-list"></ul>
+          <p class="warning-note">提示不阻塞保存。特殊字符是否被解释，取决于模型如何引用这些值以及下游工具如何解析。</p>
+        </div>
+
+        <div class="mapping-main">
+          <div id="displayPanel" hidden>
+            <div class="search-row">
+              <input id="mappingSearch" type="search" placeholder="搜索原词或替换值" autocomplete="off" disabled>
+              <span id="mappingCount" class="muted"></span>
+            </div>
+            <div class="table-wrap">
+              <table class="mapping-table">
+                <colgroup><col class="col-index"><col class="col-request"><col class="col-upstream"></colgroup>
+                <thead><tr><th>#</th><th>原词</th><th>替换值</th></tr></thead>
+                <tbody id="mappingTableBody"></tbody>
+              </table>
+            </div>
+            <div class="pager">
+              <button class="secondary" id="prevPage" type="button" disabled>上一页</button>
+              <span id="pageInfo" class="muted"></span>
+              <button class="secondary" id="nextPage" type="button" disabled>下一页</button>
             </div>
           </div>
           <textarea id="editor" spellcheck="false" hidden disabled aria-label="映射文件内容"></textarea>
           <div id="editorStatus" class="status" role="status" aria-live="polite"></div>
         </div>
-      </section>
 
-      <aside>
-        <section class="panel">
-          <div class="panel-head">
-            <h2>运行统计</h2>
-            <button class="secondary" id="refreshStatsButton" type="button" disabled>刷新</button>
-          </div>
-          <div class="panel-body">
-            <div class="stats">
-              <div class="stat">
-                <span class="stat-label">Mask 请求</span>
-                <strong class="stat-value" id="maskOperations">—</strong>
+        <section id="quickAddPanel" class="quick-add" hidden>
+          <div class="quick-grid">
+            <div class="quick-input-pane">
+              <div class="quick-head">
+                <h3>批量生成替换值</h3>
+                <span class="muted">每行一个；仅支持 ASCII，字母/数字换成同类，特殊字符原样保留</span>
               </div>
-              <div class="stat">
-                <span class="stat-label">Unmask 响应 / 分块</span>
-                <strong class="stat-value" id="unmaskOperations">—</strong>
+              <textarea id="quickInput" rows="6" spellcheck="false" autocomplete="off" placeholder="每行一个需要保护的字符串"></textarea>
+              <div class="actions" style="margin-top: 9px">
+                <button id="quickGenerateButton" type="button">生成推荐</button>
+                <button class="secondary" id="quickRegenerateButton" type="button" disabled>换一批</button>
+                <button class="secondary" id="quickClearButton" type="button">清空</button>
               </div>
-              <div class="stat">
-                <span class="stat-label">当前在途请求</span>
-                <strong class="stat-value" id="activeRequests">—</strong>
-              </div>
-              <div class="stat">
-                <span class="stat-label">已加载映射</span>
-                <strong class="stat-value" id="loadedMappings">—</strong>
-              </div>
+              <div id="quickStatus" class="status" role="status" aria-live="polite"></div>
             </div>
-            <div class="note">统计从当前插件进程启动后累计，不持久化。流式响应按实际发生恢复的分块计数。</div>
-            <div id="statsStatus" class="status" role="status" aria-live="polite"></div>
+            <div class="quick-results-pane">
+              <div class="quick-results-head">
+                <h3>推荐结果</h3>
+                <span id="quickResultSummary" class="muted"></span>
+                <button id="quickAddButton" type="button" disabled>批量添加</button>
+              </div>
+              <div id="quickPreview" class="quick-results" hidden>
+                <div id="quickTableBody" class="quick-list-body"></div>
+              </div>
+              <div id="quickEmpty" class="quick-empty muted">点击“生成推荐”后在这里查看原词 → 推荐值。</div>
+            </div>
           </div>
         </section>
-
-        <section class="panel">
-          <div class="panel-body">
-            <h2>保存行为</h2>
-            <p class="muted" style="margin-top: 8px">保存前会校验 JSON、空关键词和重复上游值。写入成功后立即热更新后续请求，无需重启 CPA 或再次保存通用插件配置。</p>
-          </div>
-        </section>
-      </aside>
-    </div>
+      </div>
+    </section>
   </main>
 
   <dialog id="fileDialog" aria-labelledby="fileDialogTitle">
@@ -420,6 +990,30 @@
     </div>
   </dialog>
 
+  <dialog id="recommendDialog" class="dialog-wide" aria-labelledby="recommendTitle">
+    <h2 id="recommendTitle">整文件推荐值</h2>
+    <p class="muted">确认后替换所有可替换条目；不可用或冲突条目会跳过。</p>
+    <div class="dialog-toolbar">
+      <button class="secondary" id="recommendRegenerate" type="button">换一批</button>
+      <span id="recommendStatus" class="muted"></span>
+    </div>
+    <div class="table-wrap dialog-table">
+      <table class="mapping-table recommend-table">
+        <thead><tr><th>原词</th><th>当前值</th><th>推荐值</th><th>风险</th><th>冲突</th></tr></thead>
+        <tbody id="recommendTableBody"></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <button class="secondary" id="recommendPrevPage" type="button" disabled>上一页</button>
+      <span id="recommendPageInfo" class="muted"></span>
+      <button class="secondary" id="recommendNextPage" type="button" disabled>下一页</button>
+    </div>
+    <div class="actions" style="margin-top: 14px">
+      <button class="secondary" id="recommendCancel" type="button">取消</button>
+      <button id="recommendConfirm" type="button" disabled>确认替换全部</button>
+    </div>
+  </dialog>
+
   <script>
     (() => {
       'use strict';
@@ -431,6 +1025,7 @@
         return file ? `${mappingEndpoint}?file=${encodeURIComponent(file)}` : mappingEndpoint;
       };
       const statsEndpoint = '/v0/management/keyword-replacer/stats';
+      const recommendEndpoint = '/v0/management/keyword-replacer/recommend';
       const elements = {
         connectButton: document.getElementById('connectButton'),
         draftDialog: document.getElementById('draftDialog'),
@@ -464,6 +1059,38 @@
         refreshStatsButton: document.getElementById('refreshStatsButton'),
         editor: document.getElementById('editor'),
         editorStatus: document.getElementById('editorStatus'),
+        editToggleButton: document.getElementById('editToggleButton'),
+        displayPanel: document.getElementById('displayPanel'),
+        mappingSearch: document.getElementById('mappingSearch'),
+        mappingCount: document.getElementById('mappingCount'),
+        mappingTableBody: document.getElementById('mappingTableBody'),
+        prevPage: document.getElementById('prevPage'),
+        nextPage: document.getElementById('nextPage'),
+        pageInfo: document.getElementById('pageInfo'),
+        quickAddPanel: document.getElementById('quickAddPanel'),
+        quickInput: document.getElementById('quickInput'),
+        quickGenerateButton: document.getElementById('quickGenerateButton'),
+        quickRegenerateButton: document.getElementById('quickRegenerateButton'),
+        quickAddButton: document.getElementById('quickAddButton'),
+        quickResultSummary: document.getElementById('quickResultSummary'),
+        quickEmpty: document.getElementById('quickEmpty'),
+        quickClearButton: document.getElementById('quickClearButton'),
+        quickStatus: document.getElementById('quickStatus'),
+        quickPreview: document.getElementById('quickPreview'),
+        quickTableBody: document.getElementById('quickTableBody'),
+        wholeFileButton: document.getElementById('wholeFileButton'),
+        recommendDialog: document.getElementById('recommendDialog'),
+        recommendStatus: document.getElementById('recommendStatus'),
+        recommendTableBody: document.getElementById('recommendTableBody'),
+        recommendRegenerate: document.getElementById('recommendRegenerate'),
+        recommendPrevPage: document.getElementById('recommendPrevPage'),
+        recommendNextPage: document.getElementById('recommendNextPage'),
+        recommendPageInfo: document.getElementById('recommendPageInfo'),
+        recommendCancel: document.getElementById('recommendCancel'),
+        recommendConfirm: document.getElementById('recommendConfirm'),
+        warningPanel: document.getElementById('warningPanel'),
+        warningSummary: document.getElementById('warningSummary'),
+        warningList: document.getElementById('warningList'),
         statsStatus: document.getElementById('statsStatus'),
         configPath: document.getElementById('configPath'),
         mappingFile: document.getElementById('mappingFile'),
@@ -485,6 +1112,367 @@
       };
 
       const formatNumber = (value) => Number(value || 0).toLocaleString();
+
+      const tablePageSize = 100;
+      const recommendPageSize = 100;
+
+      const displayValue = (value) => (typeof value === 'string' ? value : String(value));
+
+      const parseMappingObject = (content) => {
+        if (typeof content !== 'string') return null;
+        try {
+          const parsed = JSON.parse(content);
+          return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+        } catch {
+          return null;
+        }
+      };
+
+      const canEditCurrent = () => !!connection && connection.mapping && !connection.expired &&
+        !!connection.file && !!connection.editable && connection.parsed !== null;
+
+      const riskText = (risks) => (Array.isArray(risks) ? [...new Set(risks)].map(riskLabel).join('、') : '');
+
+      const conflictText = (conflicts) => (Array.isArray(conflicts) ? conflicts
+        .map((conflict) => conflict.message || conflict.kind).join('；') : '');
+
+      const isHardConflict = (item, replacedRequests) => {
+        if (!item || item.error) return true;
+        return (item.conflicts || []).some((conflict) => {
+          if (conflict.kind === 'request_duplicate' || conflict.kind === 'upstream_duplicate') return true;
+          if (conflict.kind === 'upstream_exists') {
+            return !(conflict.file === connection.file && conflict.request && replacedRequests.has(conflict.request));
+          }
+          return false;
+        });
+      };
+
+      const makeCell = (text, className = '') => {
+        const cell = document.createElement('td');
+        cell.textContent = text;
+        if (className) cell.className = className;
+        return cell;
+      };
+
+      const renderTable = () => {
+        const parsed = connection.parsed;
+        const all = parsed ? Object.entries(parsed) : [];
+        const query = connection.search.trim().toLowerCase();
+        const filtered = query
+          ? all.filter(([key, value]) => key.toLowerCase().includes(query) || displayValue(value).toLowerCase().includes(query))
+          : all;
+        const pages = Math.max(1, Math.ceil(filtered.length / tablePageSize));
+        if (connection.page >= pages) connection.page = pages - 1;
+        const start = connection.page * tablePageSize;
+        const pageEntries = filtered.slice(start, start + tablePageSize);
+        const rows = pageEntries.map(([key, value], offset) => {
+          const row = document.createElement('tr');
+          row.appendChild(makeCell(String(start + offset + 1), 'cell-index'));
+          row.appendChild(makeCell(key));
+          row.appendChild(makeCell(displayValue(value)));
+          return row;
+        });
+        if (!rows.length) {
+          const row = document.createElement('tr');
+          const cell = makeCell(parsed ? '没有匹配的映射。' : '暂无可展示的映射。', 'empty');
+          cell.colSpan = 3;
+          row.appendChild(cell);
+          rows.push(row);
+        }
+        elements.mappingTableBody.replaceChildren(...rows);
+        elements.mappingCount.textContent = `${formatNumber(filtered.length)} 条` +
+          (query ? ` / 共 ${formatNumber(all.length)} 条` : '');
+        elements.pageInfo.textContent = `第 ${formatNumber(connection.page + 1)} / ${formatNumber(pages)} 页`;
+        elements.prevPage.disabled = connection.page <= 0;
+        elements.nextPage.disabled = connection.page >= pages - 1;
+      };
+
+      const renderView = () => {
+        if (!connection) return;
+        const editing = connection.editMode && canEditCurrent() && !connection.loading && !connection.saving;
+        elements.displayPanel.hidden = editing || !connection.parsed;
+        elements.editor.hidden = !editing;
+        elements.saveButton.hidden = !editing;
+        elements.quickAddPanel.hidden = editing || !canEditCurrent();
+        elements.wholeFileButton.hidden = editing || !canEditCurrent();
+        if (!editing) renderTable();
+        updateControls();
+      };
+
+      const resetRecommendationState = () => {
+        if (!connection) return;
+        connection.quick = { items: [], nonce: 0, loading: false };
+        connection.recommend = { items: [], page: 0, nonce: 0, loading: false };
+        elements.quickPreview.hidden = true;
+        elements.quickTableBody.replaceChildren();
+        elements.quickStatus.textContent = '';
+        elements.recommendStatus.textContent = '';
+        elements.recommendTableBody.replaceChildren();
+        if (elements.recommendDialog.open) elements.recommendDialog.close();
+      };
+
+      const requestRecommendations = async (items, overwrite = false) => {
+        const data = await apiRequest(recommendEndpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json; charset=utf-8' },
+          body: JSON.stringify({ file: connection.file || '', overwrite, items })
+        });
+        return Array.isArray(data.items) ? data.items : [];
+      };
+
+      const saveContent = async (content, statusElement, successMessage) => {
+        const session = connection;
+        if (!session || session.expired || !session.mapping || session.loading || session.saving ||
+          !session.file || !session.revision) return false;
+        session.saving = true;
+        session.viewRequest++;
+        updateControls();
+        setStatus(statusElement, '正在保存…');
+        try {
+          const data = await apiRequest(mappingEndpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json; charset=utf-8' },
+            body: JSON.stringify({ action: 'update', file: session.file, content, revision: session.revision })
+          });
+          if (session !== connection || session.expired) return false;
+          renderMapping(data, data.file);
+          setStatus(statusElement, successMessage || '已保存。', 'success');
+          void loadStats();
+          return true;
+        } catch (error) {
+          if (session !== connection) return false;
+          if (error.status === 409 || error.status === 404 || error.status === 428 || error.unknownResult) {
+            session.mapping = false;
+          }
+          handleAuthError(error);
+          setStatus(statusElement, error.message, 'error');
+          return false;
+        } finally {
+          session.saving = false;
+          if (session === connection) updateControls();
+        }
+      };
+
+      const syncQuickAdd = () => {
+        const items = connection.quick?.items || [];
+        const replaced = new Set(items.map((item) => item.request));
+        elements.quickAddButton.disabled = !canEditCurrent() || connection.saving || connection.quick.loading ||
+          !items.some((item) => !isHardConflict(item, replaced));
+      };
+
+      const renderQuickPreview = () => {
+        const items = connection.quick.items;
+        const replaced = new Set(items.map((item) => item.request));
+        const rows = items.map((item) => {
+          const long = Math.max((item.request || '').length, (item.upstream || '').length) > 48;
+          const row = document.createElement('div');
+          row.className = `quick-row${long ? ' long' : ''}${isHardConflict(item, replaced) ? ' skipped' : ''}`;
+          const request = document.createElement('code');
+          request.className = 'quick-request';
+          request.textContent = item.request;
+          const arrow = document.createElement('span');
+          arrow.className = 'quick-arrow';
+          arrow.textContent = '→';
+          const upstream = document.createElement('code');
+          upstream.className = 'quick-upstream';
+          upstream.textContent = item.error ? '—' : (item.upstream || '—');
+          row.appendChild(request);
+          row.appendChild(arrow);
+          row.appendChild(upstream);
+          const risk = item.error ? '' : riskText([...(item.request_risks || []), ...(item.upstream_risks || [])]);
+          const conflict = item.error || conflictText(item.conflicts);
+          const metaText = [risk, conflict].filter(Boolean).join(' · ');
+          if (metaText) {
+            const meta = document.createElement('div');
+            meta.className = 'quick-meta' + (conflict ? ' conflict' : '');
+            meta.textContent = metaText;
+            row.appendChild(meta);
+          }
+          return row;
+        });
+        elements.quickTableBody.replaceChildren(...rows);
+        elements.quickPreview.hidden = items.length === 0;
+        elements.quickEmpty.hidden = items.length > 0;
+        const eligible = items.filter((item) => !isHardConflict(item, replaced)).length;
+        elements.quickResultSummary.textContent = items.length
+          ? `${formatNumber(eligible)} / ${formatNumber(items.length)} 可添加`
+          : '';
+        elements.quickStatus.textContent = items.length
+          ? `生成 ${formatNumber(items.length)} 条；可添加 ${formatNumber(eligible)} 条；跳过 ${formatNumber(items.length - eligible)} 条。`
+          : '';
+        elements.quickStatus.className = 'status';
+        syncQuickAdd();
+      };
+
+      const generateQuickPreview = async (regenerate = false) => {
+        if (!canEditCurrent()) {
+          setStatus(elements.quickStatus, '请选择一个可编辑的文件。', 'error');
+          return;
+        }
+        const lines = elements.quickInput.value.split(/\r?\n/).filter((line) => line !== '');
+        if (!lines.length) {
+          setStatus(elements.quickStatus, '请输入至少一行需要保护的字符串。', 'error');
+          return;
+        }
+        if (lines.length > 500) {
+          setStatus(elements.quickStatus, '单次最多 500 条，请分批生成。', 'error');
+          return;
+        }
+        const file = connection.file;
+        const generation = (connection.quick.generation || 0) + 1;
+        connection.quick.generation = generation;
+        connection.quick.nonce = regenerate ? connection.quick.nonce + 1 : 0;
+        connection.quick.loading = true;
+        updateControls();
+        setStatus(elements.quickStatus, '正在生成推荐值…');
+        try {
+          const items = await requestRecommendations(lines.map((value) => ({ value, nonce: connection.quick.nonce })), false);
+          if (!connection || connection.file !== file || connection.quick.generation !== generation || !canEditCurrent()) return;
+          connection.quick.items = items;
+          renderQuickPreview();
+        } catch (error) {
+          handleAuthError(error);
+          setStatus(elements.quickStatus, error.message, 'error');
+        } finally {
+          connection.quick.loading = false;
+          updateControls();
+        }
+      };
+
+      const addQuickItems = async () => {
+        if (!canEditCurrent() || !connection.parsed) return;
+        const replaced = new Set(connection.quick.items.map((item) => item.request));
+        const eligible = connection.quick.items.filter((item) => !isHardConflict(item, replaced));
+        if (!eligible.length) {
+          setStatus(elements.quickStatus, '没有可添加的条目。', 'error');
+          return;
+        }
+        const next = { ...connection.parsed };
+        for (const item of eligible) next[item.request] = item.upstream;
+        const content = `${JSON.stringify(next, null, 2)}\n`;
+        const ok = await saveContent(content, elements.quickStatus, `已添加 ${formatNumber(eligible.length)} 条。`);
+        if (ok) {
+          connection.quick = { items: [], nonce: 0, loading: false };
+          elements.quickInput.value = '';
+          elements.quickPreview.hidden = true;
+          elements.quickEmpty.hidden = false;
+          elements.quickTableBody.replaceChildren();
+          elements.quickResultSummary.textContent = '';
+          elements.quickRegenerateButton.disabled = true;
+          elements.quickAddButton.disabled = true;
+        }
+      };
+
+      const syncRecommendConfirm = () => {
+        const replaced = new Set(Object.keys(connection.parsed || {}));
+        elements.recommendConfirm.disabled = connection.recommend.loading || connection.saving ||
+          !connection.recommend.items.some((item) => !isHardConflict(item, replaced));
+      };
+
+      const renderRecommendTable = () => {
+        const items = connection.recommend.items;
+        const replaced = new Set(Object.keys(connection.parsed || {}));
+        const pages = Math.max(1, Math.ceil(items.length / recommendPageSize));
+        if (connection.recommend.page >= pages) connection.recommend.page = pages - 1;
+        const start = connection.recommend.page * recommendPageSize;
+        const rows = items.slice(start, start + recommendPageSize).map((item) => {
+          const row = document.createElement('tr');
+          if (isHardConflict(item, replaced)) row.className = 'skipped';
+          row.appendChild(makeCell(item.request));
+          row.appendChild(makeCell(item.current ?? ''));
+          row.appendChild(makeCell(item.error ? '—' : (item.upstream || '—')));
+          row.appendChild(makeCell(item.error ? '—' : riskText([...(item.request_risks || []), ...(item.upstream_risks || [])])));
+          row.appendChild(makeCell(item.error || conflictText(item.conflicts) || '—'));
+          return row;
+        });
+        elements.recommendTableBody.replaceChildren(...rows);
+        elements.recommendPageInfo.textContent = `第 ${formatNumber(connection.recommend.page + 1)} / ${formatNumber(pages)} 页`;
+        elements.recommendPrevPage.disabled = connection.recommend.page <= 0;
+        elements.recommendNextPage.disabled = connection.recommend.page >= pages - 1;
+        const eligible = items.filter((item) => !isHardConflict(item, replaced)).length;
+        elements.recommendStatus.className = 'muted';
+        elements.recommendStatus.textContent = `共 ${formatNumber(items.length)} 条；将替换 ${formatNumber(eligible)} 条；跳过 ${formatNumber(items.length - eligible)} 条。`;
+        syncRecommendConfirm();
+      };
+
+      const generateWholeFile = async (regenerate = false) => {
+        if (!canEditCurrent() || !connection.parsed) return;
+        const keys = Object.keys(connection.parsed);
+        if (!keys.length) {
+          elements.recommendStatus.textContent = '当前文件没有映射。';
+          return;
+        }
+        const file = connection.file;
+        const generation = (connection.recommend.generation || 0) + 1;
+        connection.recommend.generation = generation;
+        connection.recommend.nonce = regenerate ? connection.recommend.nonce + 1 : 0;
+        connection.recommend.loading = true;
+        connection.recommend.items = [];
+        connection.recommend.page = 0;
+        if (!elements.recommendDialog.open) elements.recommendDialog.showModal();
+        updateControls();
+        elements.recommendStatus.className = 'muted';
+        elements.recommendStatus.textContent = '正在生成推荐值…';
+        try {
+          const results = [];
+          for (let offset = 0; offset < keys.length; offset += 500) {
+            const chunk = keys.slice(offset, offset + 500);
+            elements.recommendStatus.textContent = `正在生成 ${formatNumber(offset + chunk.length)} / ${formatNumber(keys.length)}…`;
+            const items = await requestRecommendations(chunk.map((value) => ({ value, nonce: connection.recommend.nonce })), true);
+            if (!connection || connection.file !== file || connection.recommend.generation !== generation ||
+              !connection.parsed || !canEditCurrent()) return;
+            for (const item of items) item.current = connection.parsed[item.request] ?? '';
+            results.push(...items);
+          }
+          if (!connection || connection.file !== file || connection.recommend.generation !== generation ||
+            !connection.parsed) return;
+          const seen = new Map();
+          for (const item of results) {
+            if (!item.upstream) continue;
+            if (seen.has(item.upstream)) {
+              item.conflicts = [...(item.conflicts || []), {
+                kind: 'upstream_duplicate',
+                file: connection.file,
+                request: seen.get(item.upstream).request,
+                message: '与本文件另一条推荐值重复'
+              }];
+            } else {
+              seen.set(item.upstream, item);
+            }
+          }
+          connection.recommend.items = results;
+          renderRecommendTable();
+        } catch (error) {
+          handleAuthError(error);
+          elements.recommendStatus.textContent = error.message;
+          elements.recommendStatus.className = 'status error';
+        } finally {
+          connection.recommend.loading = false;
+          updateControls();
+        }
+      };
+
+      const replaceWholeFile = async () => {
+        if (!canEditCurrent() || !connection.parsed) return;
+        const replaced = new Set(Object.keys(connection.parsed));
+        const eligible = connection.recommend.items.filter((item) => !isHardConflict(item, replaced));
+        if (!eligible.length) {
+          elements.recommendStatus.textContent = '没有可替换的条目。';
+          return;
+        }
+        const byRequest = new Map(eligible.map((item) => [item.request, item]));
+        const next = {};
+        for (const key of Object.keys(connection.parsed)) {
+          const item = byRequest.get(key);
+          next[key] = item ? item.upstream : connection.parsed[key];
+        }
+        const content = `${JSON.stringify(next, null, 2)}\n`;
+        const ok = await saveContent(content, elements.recommendStatus, `已替换 ${formatNumber(eligible.length)} 条。`);
+        if (ok) {
+          connection.recommend = { items: [], page: 0, nonce: 0, loading: false };
+          elements.recommendDialog.close();
+        }
+      };
 
       const fileOption = (name, label = name) => {
         const option = document.createElement('option');
@@ -559,20 +1547,43 @@
       };
 
       const updateControls = () => {
+        if (!connection) return;
         const connected = !connection.expired && (connection.mapping || connection.stats);
         const busy = connection.loading || connection.saving;
-        const canEdit = connection.mapping && !connection.expired && !busy;
+        const canOperate = connection.mapping && !connection.expired && !busy;
+        const canEditFile = canOperate && !!connection.file && !!connection.editable && connection.parsed !== null;
+        const editing = connection.editMode && canEditFile;
+        const quickItems = connection.quick?.items || [];
+        const quickReplaced = new Set(quickItems.map((item) => item.request));
+        const recommendItems = connection.recommend?.items || [];
+        const recommendReplaced = new Set(Object.keys(connection.parsed || {}));
         elements.reloadButton.disabled = connection.expired || (!connected && !connection.revision) || busy;
-        elements.createButton.disabled = !canEdit;
-        elements.orderButton.disabled = !canEdit || connection.files.length < 2;
-        elements.saveButton.disabled = !canEdit || !connection.editable;
-        elements.renameButton.disabled = elements.deleteButton.disabled = !canEdit || !connection.file;
+        elements.editToggleButton.disabled = !canEditFile || connection.quick?.loading || connection.recommend?.loading;
+        elements.editToggleButton.textContent = editing ? '预览映射' : '编辑';
+        elements.createButton.disabled = !canOperate;
+        elements.orderButton.disabled = !canOperate || connection.files.length < 2;
+        elements.saveButton.disabled = !editing || busy;
+        elements.saveButton.hidden = !editing;
+        elements.renameButton.disabled = elements.deleteButton.disabled = !canOperate || !connection.file;
         elements.mappingFile.hidden = !connection.revision;
         elements.mappingFile.disabled = connection.expired || busy || !connection.revision;
         elements.refreshStatsButton.disabled = !connected;
-        elements.editor.hidden = !connection.revision || !connection.hasContent;
-        elements.editor.disabled = !connection.revision;
-        elements.editor.readOnly = !canEdit || !connection.editable;
+        elements.editor.hidden = !editing;
+        elements.editor.disabled = !editing;
+        elements.editor.readOnly = !canEditFile;
+        elements.displayPanel.hidden = editing || !connection.parsed;
+        elements.quickAddPanel.hidden = editing || !canEditFile;
+        elements.wholeFileButton.hidden = editing || !canEditFile;
+        elements.wholeFileButton.disabled = !canEditFile || busy || connection.recommend?.loading || connection.quick?.loading;
+        elements.mappingSearch.disabled = busy || !connection.parsed || editing;
+        elements.quickGenerateButton.disabled = !canEditFile || busy || connection.quick?.loading;
+        elements.quickRegenerateButton.disabled = !canEditFile || busy || connection.quick?.loading || !quickItems.length;
+        elements.quickAddButton.disabled = !canEditFile || busy || connection.quick?.loading ||
+          !quickItems.some((item) => !isHardConflict(item, quickReplaced));
+        elements.quickClearButton.disabled = busy;
+        elements.recommendConfirm.disabled = connection.recommend?.loading || busy ||
+          !recommendItems.some((item) => !isHardConflict(item, recommendReplaced));
+        elements.recommendRegenerate.disabled = connection.recommend?.loading || busy;
         elements.confirmFileChange.disabled = busy;
         elements.connectButton.disabled = busy || connection.connecting;
         elements.fileName.disabled = busy;
@@ -588,11 +1599,66 @@
         }
       };
 
+      const riskLabels = {
+        shell: 'shell 元字符',
+        quoting: '引号/反斜杠',
+        control: '控制字符/换行',
+        unicode: 'Unicode 异常字符'
+      };
+
+      const riskLabel = (risk) => riskLabels[risk] || risk;
+
+      const renderWarnings = (data) => {
+        const warnings = Array.isArray(data.warnings) ? data.warnings : [];
+        if (!warnings.length) {
+          elements.warningPanel.hidden = true;
+          elements.warningSummary.textContent = '';
+          elements.warningList.replaceChildren();
+          return;
+        }
+        const total = Number(data.warning_count) || warnings.length;
+        const scope = data.file ? '当前文件内' : '当前生效映射';
+        elements.warningPanel.hidden = false;
+        elements.warningSummary.textContent = data.warnings_truncated
+          ? `${scope}共 ${formatNumber(total)} 条，显示前 ${formatNumber(warnings.length)} 条`
+          : `${scope}共 ${formatNumber(total)} 条`;
+        const items = warnings.map((warning) => {
+          const item = document.createElement('li');
+          const sides = [];
+          if (Array.isArray(warning.request_risks) && warning.request_risks.length) {
+            sides.push(`还原值：${warning.request_risks.map(riskLabel).join('、')}`);
+          }
+          if (Array.isArray(warning.upstream_risks) && warning.upstream_risks.length) {
+            sides.push(`模型可见值：${warning.upstream_risks.map(riskLabel).join('、')}`);
+          }
+          const source = warning.file ? `（来自 ${warning.file}）` : '';
+          item.textContent = `${warning.request_preview || '…'} → ${warning.upstream_preview || '…'}：${sides.join('；')}${source}`;
+          return item;
+        });
+        elements.warningList.replaceChildren(...items);
+      };
+
       const renderMapping = (data, file) => {
         if (!data.revision || !Array.isArray(data.files) || data.file !== (file ?? '') ||
           (data.file !== '' && !data.files.includes(data.file)) ||
           (typeof data.content !== 'string' && (data.content !== null || data.editable))) {
           throw new Error('配置响应缺少所选映射的信息。');
+        }
+        if (!connection.quick) connection.quick = { items: [], nonce: 0, loading: false };
+        if (!connection.recommend) connection.recommend = { items: [], page: 0, nonce: 0, loading: false };
+        const sameFile = connection.file === file;
+        if (!sameFile) {
+          connection.editMode = false;
+          connection.page = 0;
+          connection.search = '';
+          elements.mappingSearch.value = '';
+          connection.quick = { items: [], nonce: 0, loading: false };
+          elements.quickInput.value = '';
+          elements.quickPreview.hidden = true;
+          elements.quickTableBody.replaceChildren();
+          elements.quickStatus.textContent = '';
+          connection.recommend = { items: [], page: 0, nonce: 0, loading: false };
+          if (elements.recommendDialog.open) elements.recommendDialog.close();
         }
         const options = [fileOption('', '合并映射'), ...data.files.map((name) => fileOption(name))];
         if (file === null) options.unshift(fileOption(listOption, '选择映射文件'));
@@ -605,8 +1671,12 @@
         connection.files = data.files;
         connection.editable = data.editable && !!file;
         connection.hasContent = data.content !== null;
+        connection.content = typeof data.content === 'string' ? data.content : '';
+        connection.parsed = parseMappingObject(data.content);
         connection.savedContent = elements.editor.value;
         connection.revision = data.revision;
+        renderWarnings(data);
+        renderView();
       };
 
       const mappingStatus = (data, file) => {
@@ -637,6 +1707,13 @@
       const loadMapping = async (file = connection.file) => {
         const session = connection;
         if (session.loading || session.saving || session.expired) return false;
+        if (session.quick) session.quick = { items: [], nonce: 0, loading: false };
+        if (session.recommend) session.recommend = { items: [], page: 0, nonce: 0, loading: false };
+        elements.quickPreview.hidden = true;
+        elements.quickTableBody.replaceChildren();
+        elements.quickStatus.textContent = '';
+        elements.recommendStatus.textContent = '';
+        if (elements.recommendDialog.open) elements.recommendDialog.close();
         const request = ++session.viewRequest;
         session.loading = true;
         updateControls();
@@ -688,7 +1765,10 @@
         window.clearInterval(statsTimer);
         connection = {
           mapping: false, stats: false, saving: false, loading: false, expired: false, revision: '', file: null, files: [], viewRequest: 0,
-          ...connection, key: readCPAMPRememberedKey(), connecting: true
+          ...connection, key: readCPAMPRememberedKey(), connecting: true,
+          editMode: false, parsed: null, content: '', page: 0, search: '',
+          quick: { items: [], nonce: 0, loading: false },
+          recommend: { items: [], page: 0, nonce: 0, loading: false }
         };
         const session = connection;
         session.expired = !session.key;
@@ -714,7 +1794,7 @@
         statsTimer = window.setInterval(loadStats, 5000);
       };
 
-      const hasDraft = () => connection.editable && elements.editor.value !== connection.savedContent;
+      const hasDraft = () => connection.editMode && connection.editable && elements.editor.value !== connection.savedContent;
 
       const continueWithDraft = (next) => {
         if (!hasDraft()) return next();
@@ -738,6 +1818,7 @@
         const dialogStatus = reordering ? elements.orderDialogStatus : elements.fileDialogStatus;
         const keepsFile = change.action === 'rename' || reordering;
         const draft = keepsFile && hasDraft() ? elements.editor.value : null;
+        const wasEditing = connection.editMode;
         session.saving = true;
         session.viewRequest++;
         updateControls();
@@ -752,6 +1833,10 @@
           const selected = change.action === 'delete' ? '' : change.action === 'rename' ? change.new_name : change.file;
           renderMapping(data, selected);
           if (draft !== null) elements.editor.value = draft;
+          if (keepsFile && wasEditing) {
+            connection.editMode = true;
+            renderView();
+          }
           if (dialog.open) dialog.close();
           const status = reordering ? '文件顺序已生效。' : '文件更改已生效。';
           setStatus(elements.editorStatus, data.content === null ? `${status}${mappingStatus(data, selected)}` : status, 'success');
@@ -873,6 +1958,72 @@
       elements.cancelOrderButton.addEventListener('click', () => elements.orderDialog.close());
       elements.saveOrderButton.addEventListener('click', () => changeMapping({ action: 'reorder', file: connection.file ?? '', order: pendingOrder }));
       elements.refreshStatsButton.addEventListener('click', loadStats);
+      const exitEditMode = () => {
+        connection.editMode = false;
+        elements.editor.value = connection.content ?? '';
+        renderView();
+      };
+
+      elements.editToggleButton.addEventListener('click', () => {
+        if (!connection.editMode) {
+          if (!canEditCurrent()) return;
+          resetRecommendationState();
+          connection.editMode = true;
+          renderView();
+          elements.editor.focus();
+          return;
+        }
+        if (hasDraft()) continueWithDraft(exitEditMode);
+        else exitEditMode();
+      });
+      elements.mappingSearch.addEventListener('input', () => {
+        connection.search = elements.mappingSearch.value;
+        connection.page = 0;
+        renderTable();
+      });
+      elements.prevPage.addEventListener('click', () => {
+        if (connection.page <= 0) return;
+        connection.page -= 1;
+        renderTable();
+      });
+      elements.nextPage.addEventListener('click', () => {
+        connection.page += 1;
+        renderTable();
+      });
+      elements.quickGenerateButton.addEventListener('click', () => void generateQuickPreview(false));
+      elements.quickRegenerateButton.addEventListener('click', () => void generateQuickPreview(true));
+      elements.quickAddButton.addEventListener('click', () => void addQuickItems());
+      elements.quickClearButton.addEventListener('click', () => {
+        elements.quickInput.value = '';
+        connection.quick = { items: [], nonce: 0, loading: false };
+        elements.quickPreview.hidden = true;
+        elements.quickTableBody.replaceChildren();
+        setStatus(elements.quickStatus, '');
+        updateControls();
+      });
+      elements.wholeFileButton.addEventListener('click', () => void generateWholeFile(false));
+      elements.recommendRegenerate.addEventListener('click', () => void generateWholeFile(true));
+      elements.recommendCancel.addEventListener('click', () => {
+        connection.recommend = { items: [], page: 0, nonce: 0, loading: false };
+        elements.recommendStatus.textContent = '';
+        elements.recommendDialog.close();
+        updateControls();
+      });
+      elements.recommendDialog.addEventListener('cancel', () => {
+        connection.recommend = { items: [], page: 0, nonce: 0, loading: false };
+        elements.recommendStatus.textContent = '';
+        updateControls();
+      });
+      elements.recommendConfirm.addEventListener('click', () => void replaceWholeFile());
+      elements.recommendPrevPage.addEventListener('click', () => {
+        if (connection.recommend.page <= 0) return;
+        connection.recommend.page -= 1;
+        renderRecommendTable();
+      });
+      elements.recommendNextPage.addEventListener('click', () => {
+        connection.recommend.page += 1;
+        renderRecommendTable();
+      });
       window.addEventListener('beforeunload', () => {
         window.clearInterval(statsTimer);
       });
