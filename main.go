@@ -66,7 +66,7 @@ import (
 
 const (
 	pluginID      = "keyword-replacer"
-	pluginVersion = "0.7.0"
+	pluginVersion = "0.7.1"
 	pluginAuthor  = "HanEightTurtle"
 	// CPA rejects a registration whose metadata omits the repository, so this
 	// field must stay a URL even for a private or local-only repository.
@@ -74,8 +74,8 @@ const (
 	// minimumRPCSchemaVersion keeps the binary loadable on CPA v8.1.20, while
 	// rpcSchemaVersion is the newest contract compiled into the plugin. The
 	// registration reports the lower of the host and plugin schema versions so
-	// a v8.1.22 host gets schema 13 request-body omission and a v8.1.20 host
-	// keeps the schema 12 contract.
+	// a v8.1.22 or newer host gets schema 13 request-body omission and a
+	// v8.1.20 host keeps the schema 12 contract.
 	minimumRPCSchemaVersion uint32 = 12
 	rpcSchemaVersion               = pluginabi.SchemaVersion
 )
@@ -404,11 +404,14 @@ func pluginRegistration() registration {
 		StreamChunkInterceptor:          true,
 		ManagementAPI:                   true,
 	}
+	// Both hooks only read the response/chunk body and cached turn state;
+	// original and rewritten request bodies are not needed after the
+	// before-auth hook. Each capability keeps its own SDK threshold so a host
+	// that raises one schema gate without the other is still handled correctly.
 	if schemaVersion >= pluginabi.SchemaVersionResponseInterceptorOmitRequestBodies {
-		// Both hooks only read the response/chunk body and cached turn state;
-		// original and rewritten request bodies are not needed after the
-		// before-auth hook. Schema 13 lets the host skip cloning and sending them.
 		capabilities.ResponseInterceptorOmitRequestBodies = true
+	}
+	if schemaVersion >= pluginabi.SchemaVersionStreamChunkHeaderInitOmitRequestBodies {
 		capabilities.StreamChunkOmitRequestBodiesOnHeaderInit = true
 	}
 	return registration{

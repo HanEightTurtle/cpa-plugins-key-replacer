@@ -363,14 +363,30 @@ func TestLifecycleNegotiatesSchemaVersion(t *testing.T) {
 				if wantSchema > rpcSchemaVersion {
 					wantSchema = rpcSchemaVersion
 				}
-				wantOmitBodies := wantSchema >= pluginabi.SchemaVersionResponseInterceptorOmitRequestBodies
+				wantOmitResponseBodies := wantSchema >= pluginabi.SchemaVersionResponseInterceptorOmitRequestBodies
+				wantOmitStreamBodies := wantSchema >= pluginabi.SchemaVersionStreamChunkHeaderInitOmitRequestBodies
 				reg := decodeEnvelopeResult[registration](t, result)
 				if reg.SchemaVersion != wantSchema || !reg.Capabilities.RequestInterceptorOmitBodyAfter {
 					t.Fatalf("incorrect registration: %+v", reg)
 				}
-				if reg.Capabilities.ResponseInterceptorOmitRequestBodies != wantOmitBodies ||
-					reg.Capabilities.StreamChunkOmitRequestBodiesOnHeaderInit != wantOmitBodies {
-					t.Fatalf("schema %d body omission = %+v, want %v", wantSchema, reg.Capabilities, wantOmitBodies)
+				if reg.Capabilities.ResponseInterceptorOmitRequestBodies != wantOmitResponseBodies ||
+					reg.Capabilities.StreamChunkOmitRequestBodiesOnHeaderInit != wantOmitStreamBodies {
+					t.Fatalf("schema %d body omission = %+v, want response=%v stream=%v",
+						wantSchema, reg.Capabilities, wantOmitResponseBodies, wantOmitStreamBodies)
+				}
+				// The capabilities use omitempty, so a host below the schema gate
+				// must not see the keys at all instead of an explicit false.
+				wire := decodeEnvelopeResult[struct {
+					Capabilities map[string]json.RawMessage `json:"capabilities"`
+				}](t, result)
+				for capability, want := range map[string]bool{
+					"response_interceptor_omit_request_bodies":        wantOmitResponseBodies,
+					"stream_chunk_omit_request_bodies_on_header_init": wantOmitStreamBodies,
+				} {
+					_, present := wire.Capabilities[capability]
+					if present != want {
+						t.Fatalf("schema %d capability %q present = %v, want %v", wantSchema, capability, present, want)
+					}
 				}
 			})
 		}

@@ -1,6 +1,6 @@
 # CLIProxyAPI Keyword Replacer Plugin
 
-这是一个面向 CLIProxyAPI v8.1.20 起的动态库插件，并在 v8.1.22 上使用 schema 13 的请求体省略能力。
+这是一个面向 CLIProxyAPI v8.1.20 起的动态库插件，并在 v8.1.25 上使用 schema 13 的请求体省略能力。
 
 1. 使用 Go `regexp`（RE2）从协议文本字段中剥离匹配内容。
 2. 按模型通配符和入站协议向 system 或最后一条 user 内容注入文本。
@@ -11,13 +11,13 @@
 
 ## 要求
 
-- 兼容启用动态库插件的 [CLIProxyAPI v8.1.20](https://github.com/router-for-me/CLIProxyAPI/releases/tag/v8.1.20) 及更高版本，[v8.1.22](https://github.com/router-for-me/CLIProxyAPI/releases/tag/v8.1.22) 是本版本的构建和验证基线
+- 兼容启用动态库插件的 [CLIProxyAPI v8.1.20](https://github.com/router-for-me/CLIProxyAPI/releases/tag/v8.1.20) 及更高版本，[v8.1.25](https://github.com/router-for-me/CLIProxyAPI/releases/tag/v8.1.25) 是本版本的构建和验证基线
 - 管理页仅支持 [CPA Manager Plus v1.14.11](https://github.com/cpamp-hq/cpamp/releases/tag/v1.14.11)，需与插件 iframe 同源。
 - Go 1.26.10+
 - 可用的 C 编译器（Go `c-shared` 构建模式需要 CGO）
 - 动态库的 OS、架构及系统 C 库须与 CPA 运行环境兼容。此次 Linux 工具链构建的插件使用最高 `GLIBC_2.34` 符号版本，需要 glibc 2.34 或更高。CPA 自身 Linux release 的 glibc 基线为 2.17。插件的 glibc 依赖由插件构建环境决定，项目未承诺分发兼容 glibc 2.17 的插件。
 
-插件 v0.7.0 使用 C ABI 1，注册时按宿主 RPC schema 自适应：v8.1.20 使用 schema 12，v8.1.22 使用 schema 13，最低要求 schema 12。构建依赖 CPA v8.1.22 SDK 和 `github.com/MoeForge/moego v0.1.0-alpha.5`。前置钩子根据宿主的 `SourceFormat` 处理请求，后置鉴权钩子声明 `request_interceptor_omit_body_after`；在 schema 13 宿主上，响应和流式头初始化钩子还会声明 `response_interceptor_omit_request_bodies` 与 `stream_chunk_omit_request_bodies_on_header_init`。这些钩子只使用响应正文和缓存的轮次状态，不依赖原始或改写后的请求体，因此 v8.1.22 宿主不再复制和传输这些大字段。非流式响应只处理 `Kind=execution`。
+插件 v0.7.1 使用 C ABI 1，注册时按宿主 RPC schema 自适应：v8.1.20 使用 schema 12，v8.1.22 至 v8.1.25 使用 schema 13，最低要求 schema 12；宿主声明更高 schema 时，注册仍只返回当前编译进插件的最高 schema 13。构建依赖 CPA v8.1.25 SDK 和 `github.com/MoeForge/moego v0.1.0-alpha.5`。前置钩子根据宿主的 `SourceFormat` 处理请求，后置鉴权钩子声明 `request_interceptor_omit_body_after`；在 schema 13 宿主上，响应和流式头初始化钩子还会分别按各自的 SDK 门槛声明 `response_interceptor_omit_request_bodies` 与 `stream_chunk_omit_request_bodies_on_header_init`。这些钩子只使用响应正文和缓存的轮次状态，不依赖原始或改写后的请求体，因此 v8.1.22 及更高版本宿主无需为本插件的这两个钩子复制和传输这些请求体字段。非流式响应只处理 `Kind=execution`。
 
 ## 构建与测试
 
@@ -169,6 +169,8 @@ Go RE2 保证线性时间匹配，不支持反向引用和前后查找等非 RE2
 /v0/resource/plugins/keyword-replacer/settings
 ```
 
+CPA v8.1.25 已公告：内置 `/v0/management` 接口计划于 2027 年 1 月 1 日 00:00 UTC 下线（[上游说明](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.25/README_CN.md)），插件自定义的管理接口和插件资源路径不受影响。本插件的管理页和下述接口地址在 v8.1.25 上保持不变。
+
 CPAMP v1.14.11 会在插件菜单中以 iframe 加载页面。登录同源的 CPAMP 时启用“记住密码”，插件页会读取该版本写入的 `cli-proxy-auth` v2 登录信息，向同源 Management API 发送 `Authorization: Bearer`。在 Manager Server 模式下，管理代理负责将通过鉴权的插件请求转发给 CPA。登录失效时可回到 CPAMP 重新登录。
 
 文件清单先显示，可立即从下拉框选择文件。页面同时异步读取默认的只读合并预览，预览包括完整的当前生效映射。合并视图或选中文件的编辑框上方会显示风险提示；提示只用于排查，不阻止保存。选择文件后，晚到的预览会被忽略。已有草稿时，切换文件、新增、重新加载均可选择保存并继续、放弃并继续或取消。保存遇到冲突、超时或网络失败时保留草稿，并暂停后续操作。放弃时，目标操作成功后才替换文本。重命名和调整顺序会保留草稿，删除确认会提示该文件有未保存的修改。
@@ -221,7 +223,7 @@ CPAMP v1.14.11 会在插件菜单中以 iframe 加载页面。登录同源的 CP
 
 ## 无需重启的热配置
 
-CPA 的通用插件配置 API 会保存配置并异步触发 `plugin.reconfigure`，进程无需重启：
+CPA 的通用插件配置 API 会保存配置并异步触发 `plugin.reconfigure`，进程无需重启。下列 `/v0/management/plugins/...` 地址属于 CPA 内置管理 API，受前面 2027-01-01 下线公告影响，但 v8.1.25 仍然可用：
 
 ```bash
 curl -X PUT \
@@ -237,7 +239,26 @@ curl -X PUT \
 - `PATCH /v0/management/plugins/keyword-replacer/config`：浅合并顶层字段。
 - `PUT /v0/management/plugins/keyword-replacer/config`：完整替换插件配置。
 
-管理接口同时接受 `X-Management-Key: <MANAGEMENT_KEY>`。更新只影响后续新请求；已在途请求继续使用进入时缓存的转换和响应恢复方案。
+在 CPA v8.1.25 上可改用 v8 配置树中的同一段配置：
+
+```bash
+curl -X PATCH \
+  http://127.0.0.1:8317/v8/management/config/plugins/configs/keyword-replacer \
+  -H "Authorization: Bearer <MANAGEMENT_KEY>" \
+  -H "Content-Type: application/json" \
+  --data-binary '{"config_path":"/CLIProxyAPI/data/keyword-replacer"}'
+```
+
+- `GET /v8/management/config/plugins/configs/keyword-replacer`：读取插件配置。
+- `PUT`：替换该插件配置对象。
+- `PATCH`：递归合并对象，整体替换列表和标量；这与旧接口只合并顶层字段不同，含嵌套对象的配置不要直接照搬旧请求体。v8 PATCH 保留显式 `null`，要删除单个字段请对该字段路径发 `DELETE`。
+- `DELETE`：删除整段插件配置。
+
+`DELETE` 只删除配置，不删除动态库文件；删除后插件默认禁用。`PUT` 完整替换时如需保持启用，请保留 `"enabled": true`。下面的在途请求保证仅适用于插件保持启用的配置热更新，不包括禁用或卸载插件。
+
+插件自己的 `/v0/management/keyword-replacer/*` 与 `/v0/resource/plugins/keyword-replacer/settings` 属于公告豁免的插件自定义接口，不需要迁移。
+
+管理接口同时接受 `X-Management-Key: <MANAGEMENT_KEY>`。插件保持启用时，配置更新只影响后续新请求；已在途请求继续使用进入时缓存的转换和响应恢复方案。
 
 示例 `plugin-config.json`：
 
@@ -264,9 +285,9 @@ curl -X PUT \
 
 ## 官方参考
 
-- [CLIProxyAPI 插件示例](https://github.com/router-for-me/CLIProxyAPI/tree/v8.1.22/examples/plugin)
-- [请求生命周期插件示例](https://github.com/router-for-me/CLIProxyAPI/tree/v8.1.22/examples/plugin/request-lifecycle)
-- [插件 ABI 方法定义](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.22/sdk/pluginabi/types.go)
-- [插件 API 类型定义](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.22/sdk/pluginapi/types.go)
-- [官方插件配置 API](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.22/internal/api/handlers/management/plugins.go)
-- [官方协议格式标识](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.22/sdk/translator/formats.go)
+- [CLIProxyAPI 插件示例](https://github.com/router-for-me/CLIProxyAPI/tree/v8.1.25/examples/plugin)
+- [请求生命周期插件示例](https://github.com/router-for-me/CLIProxyAPI/tree/v8.1.25/examples/plugin/request-lifecycle)
+- [插件 ABI 方法定义](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.25/sdk/pluginabi/types.go)
+- [插件 API 类型定义](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.25/sdk/pluginapi/types.go)
+- [官方插件配置 API](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.25/internal/api/handlers/management/plugins.go)
+- [官方协议格式标识](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.25/sdk/translator/formats.go)
