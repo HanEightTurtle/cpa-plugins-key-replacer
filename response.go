@@ -8,12 +8,15 @@ import (
 	"strings"
 )
 
+const maxDeltaTailBytes = 4096
+
 type deltaChannel struct {
 	id, field   string
 	index, part int
 }
 
 type responseText struct {
+	stats              *usageStats
 	abandonedArguments bool
 	assembledArguments bool
 	turn               *requestTurn
@@ -40,6 +43,7 @@ func restorePayload(id, protocol string, headers http.Header, raw []byte, stream
 	}
 	if stream {
 		if s.hasChunk && index != s.chunkIndex+1 {
+			s.config.stats.note("stream_gap")
 			pending := s.wire.pending
 			if len(s.wire.fieldPrefix) != 0 {
 				pending = append(pending, s.wire.fieldPrefix...)
@@ -72,6 +76,7 @@ func restorePayload(id, protocol string, headers http.Header, raw []byte, stream
 	modified := false
 	staged := len(s.wire.queued.original) > 0
 	delivery := sseDelivery{
+		stats:     s.config.stats,
 		waiting:   func() bool { return staged && s.waitingArguments() },
 		interrupt: s.interruptSSE,
 		restored:  &modified,
@@ -90,6 +95,7 @@ func restorePayload(id, protocol string, headers http.Header, raw []byte, stream
 		root, err := decodeJSONObject(data)
 		if err != nil {
 			// A wire fragment can contain unobserved text. Do not join deltas across it.
+			s.config.stats.note("response_parse")
 			delivery.aborted = delivery.aborted || delivery.waiting()
 			s.clearTails()
 			return nil
@@ -106,6 +112,7 @@ func restorePayload(id, protocol string, headers http.Header, raw []byte, stream
 			t = s.responseTurn(root, kind)
 		}
 		if t == nil {
+			s.config.stats.note("unknown_turn")
 			return nil
 		}
 		if t.format.protocol != "" && t.format.protocol != protocol {
@@ -120,7 +127,7 @@ func restorePayload(id, protocol string, headers http.Header, raw []byte, stream
 			}
 		}
 		priorArgumentBytes := t.arguments.bytes
-		w := responseText{turn: t}
+		w := responseText{turn: t, stats: s.config.stats}
 		if t.restore != nil {
 			w.document(root, protocol, kind, stream)
 		}
@@ -179,7 +186,7 @@ func restorePayload(id, protocol string, headers http.Header, raw []byte, stream
 		body = rewrite(raw, "")
 	}
 	if modified {
-		state.unmaskOperations.Add(1)
+		s.config.stats.recordRestore()
 	}
 	return body, drop
 }
@@ -237,16 +244,25 @@ func (w *responseText) delta(object map[string]any, key string, channel deltaCha
 	}
 	channel.field += "/" + key
 	prior := w.turn.tails[channel]
-	out, tail := w.turn.restore.replaceDelta(prior, text, nil, true)
+	var observer deltaObserver
+	out, tail := w.turn.restore.scanDelta(prior, text, nil, true, &observer)
+	if observer.prefixConflict {
+		w.stats.note("prefix_conflict")
+	}
 	// The client already has these bytes. Forgetting the overlap only
 	// forgoes a possible future match, so limits never affect delivery.
-	if tail == "" || len(tail) > 4096 || len(channel.id) > 256 {
+	if tail == "" || len(tail) > maxDeltaTailBytes || len(channel.id) > 256 {
+		if tail != "" {
+			w.stats.note("tail_limit")
+		}
 		delete(w.turn.tails, channel)
 	} else if prior != "" || len(w.turn.tails) < 128 {
 		if w.turn.tails == nil {
 			w.turn.tails = make(map[deltaChannel]string)
 		}
 		w.turn.tails[channel] = strings.Clone(tail)
+	} else {
+		w.stats.note("tail_limit")
 	}
 	if out != text {
 		w.restored = true

@@ -11,6 +11,7 @@ import (
 type toolFields struct {
 	target string
 	text   func(string) string
+	result func(string) string
 	calls  bool
 }
 
@@ -65,10 +66,14 @@ func transformChatMessage(msg map[string]any, role, target string, transform fun
 }
 
 func (f toolFields) resultText(text string) string {
-	if jsonText, ok := transformToolJSON(text, f.text); ok {
+	transform := f.result
+	if transform == nil {
+		transform = f.text
+	}
+	if jsonText, ok := transformToolJSON(text, transform); ok {
 		return jsonText
 	}
-	return f.text(text)
+	return transform(text)
 }
 
 func (f toolFields) resultContent(obj map[string]any, field, role string) bool {

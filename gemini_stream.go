@@ -152,6 +152,9 @@ func (w *responseText) geminiArgumentParts(fn map[string]any, slot deltaChannel,
 	}
 	current = streams.channel(slot, w.turn.budget)
 	if current == nil {
+		if !known {
+			w.stats.note("tool_limit")
+		}
 		return
 	}
 	if id != "" {
@@ -160,6 +163,7 @@ func (w *responseText) geminiArgumentParts(fn map[string]any, slot deltaChannel,
 	current.spelling = field
 	wire, _ := json.Marshal(parts)
 	if len(wire) > maxArgumentBytes-streams.bytes || len(current.parts)+len(parts) > 4096 {
+		w.stats.note("tool_limit")
 		if len(current.parts) != 0 {
 			fn[field] = append(current.parts, parts...)
 			w.changed = true

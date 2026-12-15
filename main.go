@@ -51,6 +51,7 @@ import "C"
 
 import (
 	"crypto/sha256"
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -64,10 +65,14 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+//go:embed VERSION
+var embeddedVersion string
+
+var pluginVersion = strings.TrimSpace(embeddedVersion)
+
 const (
-	pluginID      = "keyword-replacer"
-	pluginVersion = "0.7.1"
-	pluginAuthor  = "HanEightTurtle"
+	pluginID     = "keyword-replacer"
+	pluginAuthor = "HanEightTurtle"
 	// CPA rejects a registration whose metadata omits the repository, so this
 	// field must stay a URL even for a private or local-only repository.
 	pluginRepository = "https://github.com/HanEightTurtle/cpa-plugins-key-replacer"
@@ -133,6 +138,7 @@ func (rule replacementRule) validate() error {
 }
 
 type compiledConfig struct {
+	stats          *usageStats
 	configPath     string
 	ruleDigest     [sha256.Size]byte
 	rules          *keywordMatcher
@@ -237,6 +243,8 @@ func cliproxyPluginFree(ptr unsafe.Pointer, length C.size_t) {
 //export cliproxyPluginShutdown
 func cliproxyPluginShutdown() {
 	clearActiveRequests()
+	_ = state.config.Load().stats.flush()
+	flushRetiredUsage()
 }
 
 func handleMethod(method string, request []byte) ([]byte, error) {
@@ -253,7 +261,7 @@ func handleMethod(method string, request []byte) ([]byte, error) {
 		}
 		return okEnvelope(pluginRegistration())
 	case pluginabi.MethodPluginShutdown:
-		clearActiveRequests()
+		cliproxyPluginShutdown()
 		return okEnvelope(struct{}{})
 	case pluginabi.MethodRequestInterceptBefore:
 		return interceptBeforeAuth(request)
@@ -298,6 +306,11 @@ func configure(req lifecycleRequest) error {
 	}
 	cfg.ConfigPath = mappingDirectory(cfg.ConfigPath)
 	current := state.config.Load()
+	defer func() {
+		if state.config.Load().stats != current.stats {
+			current.stats.retireForSwitch()
+		}
+	}()
 	lock, err := lockMappingDirectory(cfg.ConfigPath)
 	if err == nil {
 		defer lock.close()
@@ -320,7 +333,8 @@ func configure(req lifecycleRequest) error {
 			return mappingDirectoryMissing(cfg.ConfigPath)
 		}
 	}
-	cfg.mappings, cfg.mappingSources, err = snapshot.merge(snapshot.priority, "", "", nil)
+	var counts mappingCounts
+	cfg.mappings, cfg.mappingSources, counts, err = snapshot.mergeDisk()
 	if err != nil {
 		return err
 	}
@@ -332,7 +346,11 @@ func configure(req lifecycleRequest) error {
 		return err
 	}
 
-	state.mappingDir = mappingDirectoryState{registered: true, present: snapshot.dirInfo != nil}
+	snapshot.recordLoad(counts)
+	if current.configPath == compiled.configPath {
+		compiled.stats = current.stats
+	}
+	compiled.stats.attach(cfg.ConfigPath)
 	publishConfig(&compiled)
 	if err := snapshot.finishRecovery(); err != nil {
 		return err
@@ -350,7 +368,7 @@ func compileConfig(cfg pluginConfig) (compiledConfig, error) {
 	if err != nil {
 		return compiledConfig{}, err
 	}
-	base := compiledConfig{configPath: mappingDirectory(cfg.ConfigPath), ruleDigest: sha256.Sum256(definition), stripRules: stripRules, injectRules: injectRules}
+	base := compiledConfig{stats: newUsageStats(), configPath: mappingDirectory(cfg.ConfigPath), ruleDigest: sha256.Sum256(definition), stripRules: stripRules, injectRules: injectRules}
 	return base.withMappings(cfg.mappings, cfg.mappingSources)
 }
 

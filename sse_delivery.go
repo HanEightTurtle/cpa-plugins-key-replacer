@@ -1,6 +1,7 @@
 package main
 
 type sseDelivery struct {
+	stats     *usageStats
 	waiting   func() bool
 	interrupt func()
 	observe   func(sseResponseSnapshot, string)
@@ -30,6 +31,9 @@ func (s *sseStream) deliver(original, rewritten []byte, delivery *sseDelivery) (
 	}
 	limit := len(original)+len(rewritten) > maxPendingSSE-len(queued.original)-len(queued.rewritten)
 	if delivery.aborted || waiting && (oversized || limit) {
+		if waiting && limit {
+			delivery.stats.note("queue_limit")
+		}
 		if !oversized {
 			delivery.interrupt()
 		}

@@ -146,6 +146,9 @@ func (w *responseText) argumentDelta(obj map[string]any, field string, key delta
 	}
 	current := streams.channel(key, w.turn.budget)
 	if current == nil {
+		if _, known := streams.open[key]; !known {
+			w.stats.note("tool_limit")
+		}
 		return
 	}
 	if current.ended(part) {
@@ -154,7 +157,10 @@ func (w *responseText) argumentDelta(obj map[string]any, field string, key delta
 			joined = string(current.data) + part
 			w.assembledArguments = true
 		}
-		restored, _ := transformToolJSON(joined, w.full)
+		restored, valid := transformToolJSON(joined, w.full)
+		if !valid {
+			w.stats.note("tool_parse")
+		}
 		if current.emitted != 0 {
 			// Re-encoding can compact whitespace, but always preserves the
 			// container type whose opener we already delivered.
@@ -168,6 +174,7 @@ func (w *responseText) argumentDelta(obj map[string]any, field string, key delta
 		return
 	}
 	if len(part) > maxArgumentBytes-streams.bytes {
+		w.stats.note("tool_limit")
 		if len(current.data) != 0 {
 			obj[field] = string(current.data[current.emitted:]) + part
 			w.changed = true

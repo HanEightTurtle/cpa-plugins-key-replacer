@@ -5,7 +5,7 @@
 1. 使用 Go `regexp`（RE2）从协议文本字段中剥离匹配内容。
 2. 按模型通配符和入站协议向 system 或最后一条 user 内容注入文本。
 3. 按 JSON 映射替换请求中的正文、工具参数和工具结果，并在响应中反向恢复本轮命中的关键词。
-4. 在 CPA Manager Plus 的管理菜单中新增、编辑、重命名或删除映射文件，并查看 mask / unmask 统计。
+4. 在 CPA Manager Plus 的管理菜单中管理映射、模拟替换和回显还原、核对配置是否生效，并查看命中统计和异常记录。
 
 每个执行使用进入时的配置快照。插件用正文摘要识别 HTTP 钩子重放，通过响应和工具调用的标识关联 Codex 双工 WebSocket 的轮次。`request.complete` 释放在途状态。
 
@@ -17,7 +17,7 @@
 - 可用的 C 编译器（Go `c-shared` 构建模式需要 CGO）
 - 动态库的 OS、架构及系统 C 库须与 CPA 运行环境兼容。此次 Linux 工具链构建的插件使用最高 `GLIBC_2.34` 符号版本，需要 glibc 2.34 或更高。CPA 自身 Linux release 的 glibc 基线为 2.17。插件的 glibc 依赖由插件构建环境决定，项目未承诺分发兼容 glibc 2.17 的插件。
 
-插件 v0.7.1 使用 C ABI 1，注册时按宿主 RPC schema 自适应：v8.1.20 使用 schema 12，v8.1.22 至 v8.1.25 使用 schema 13，最低要求 schema 12；宿主声明更高 schema 时，注册仍只返回当前编译进插件的最高 schema 13。构建依赖 CPA v8.1.25 SDK 和 `github.com/MoeForge/moego v0.1.0-alpha.5`。前置钩子根据宿主的 `SourceFormat` 处理请求，后置鉴权钩子声明 `request_interceptor_omit_body_after`；在 schema 13 宿主上，响应和流式头初始化钩子还会分别按各自的 SDK 门槛声明 `response_interceptor_omit_request_bodies` 与 `stream_chunk_omit_request_bodies_on_header_init`。这些钩子只使用响应正文和缓存的轮次状态，不依赖原始或改写后的请求体，因此 v8.1.22 及更高版本宿主无需为本插件的这两个钩子复制和传输这些请求体字段。非流式响应只处理 `Kind=execution`。
+插件 v0.8.0 使用 C ABI 1，注册时按宿主 RPC schema 自适应：v8.1.20 使用 schema 12，v8.1.22 至 v8.1.25 使用 schema 13，最低要求 schema 12；宿主声明更高 schema 时，注册仍只返回当前编译进插件的最高 schema 13。构建依赖 CPA v8.1.25 SDK 和 `github.com/MoeForge/moego v0.1.0-alpha.5`。前置钩子根据宿主的 `SourceFormat` 处理请求，后置鉴权钩子声明 `request_interceptor_omit_body_after`；在 schema 13 宿主上，响应和流式头初始化钩子还会分别按各自的 SDK 门槛声明 `response_interceptor_omit_request_bodies` 与 `stream_chunk_omit_request_bodies_on_header_init`。这些钩子只使用响应正文和缓存的轮次状态，不依赖原始或改写后的请求体，因此 v8.1.22 及更高版本宿主无需为本插件的这两个钩子复制和传输这些请求体字段。非流式响应只处理 `Kind=execution`。
 
 ## 构建与测试
 
@@ -25,6 +25,8 @@
 make test
 node --test web/index.test.cjs
 make build
+make test-abi
+make package
 ```
 
 `make test` 默认运行 Go 竞态检测。测试工具链不支持 `-race` 时可运行 `make test TEST_FLAGS=`。`make test-web` 运行管理页的 node 测试（未安装 node 时跳过），`make test-all` 依次运行两者。`go test` 还会执行 `fuzz_test.go` 里的种子用例，需要长时间压测时用 `go test -fuzz=FuzzSplitDeliveryStable -fuzztime=30s .`。
@@ -35,7 +37,23 @@ make build
 - macOS：`bin/keyword-replacer.dylib`
 - Windows：`bin/keyword-replacer.dll`
 
-安装到 CLIProxyAPI 插件目录：
+### 动态库测试与分发
+
+`make test-abi` 在临时目录构建共享库，编译独立 C 宿主并通过系统加载器调用插件。它验证 ABI 1、schema 12/13 协商、内嵌管理页、请求替换、响应还原、释放缓冲区和关闭流程。普通 Go 测试也包含这个用例，`go test -short` 可跳过动态加载。
+
+`make package` 在 `bin/dist/` 生成 `keyword-replacer_<版本>_<系统>_<架构>.zip` 和对应的 `.sha256`。ZIP 根目录仅包含动态库。插件版本及包名均取自 [VERSION](VERSION)。
+
+[GitHub Actions](.github/workflows/build.yml) 为 Linux 和 macOS 的 amd64、arm64 以及 Windows amd64 运行测试和打包。推送与 `VERSION` 匹配的 `vX.Y.Z` 标签时，所有平台成功且校验通过后才创建 Release，并附上商店需要的 `checksums.txt`。普通分支构建不发布。
+
+仓库可访问且已有相应平台的 Release 后，在 CPA 的 `plugins.store-sources` 追加以下 [registry.json](registry.json) 地址。清单省略固定版本，由宿主读取最新发布。
+
+```yaml
+plugins:
+  store-sources:
+    - "https://raw.githubusercontent.com/HanEightTurtle/cpa-plugins-key-replacer/main/registry.json"
+```
+
+### 手动安装
 
 ```bash
 make install PLUGIN_DIR=/path/to/CLIProxyAPI/plugins
@@ -99,7 +117,15 @@ plugins:
 
 风险分为 `shell`（shell 元字符或空白）、`quoting`（引号或反斜杠）、`control`（控制字符或换行）、`unicode`（组合、格式、不可见字符或非 ASCII 符号）。提示不阻塞保存，也不构成工具安全保证：同一个 token 在不同工具里是否安全取决于模型如何引用和工具如何解析。最多返回 100 条，`warning_count` 是总数，`warnings_truncated` 表示是否省略了后续条目。
 
-管理页提交的修改立即生效。手动增删或修改文件后，可在 UI 中再次保存插件配置使其生效。
+管理页提交的修改立即生效。手动改动文件后，点击“刷新文件”检查磁盘与进程的差异，再点击“应用磁盘映射”或通过宿主重新加载插件配置。页面显示插件版本、最后加载时间、磁盘原始条数、被高优先级文件覆盖的条数和进程生效数。文件内容、名称或实际优先级变化时提示待应用。加载校验失败保留原配置，在途请求继续使用进入时的快照。
+
+### 替换效果模拟
+
+在管理页展开“替换效果模拟”，输入普通文本、JSON 工具参数或流式文本。默认使用当前进程的生效映射。编辑文件时可勾选“使用当前文件的未保存草稿”，按当前磁盘目录和文件优先级临时合并。修订号不一致时先刷新文件。模拟只运行字面量映射和本轮命中词的回显还原，不执行剥离、注入或模型请求，不保存样例，也不计入统计。
+
+例如映射 `private → public` 时，`private public` 会发往上游为 `public public`，原样回显将还原为 `private private`。页面标出差异，供检查替换值。工具参数使用实际 JSON 遍历逻辑，跳过 ID、签名及媒体等受保护字段，比较时忽略 JSON 格式差异。流式模拟按 Unicode 码点拆分上游文本，复用正文增量还原逻辑。不同分块位置可能得到不同结果。
+
+输入上限为 64 KiB，最多模拟 4096 个文本分块。正反向累计替换写入预算为 256 KiB，最多显示 100 次命中明细。以上限制仅适用于预览。
 
 ### 执行顺序
 
@@ -183,7 +209,10 @@ CPAMP v1.14.11 会在插件菜单中以 iframe 加载页面。登录同源的 CP
 
 - `GET /v0/management/keyword-replacer/mapping-files?view=list` 返回目录 `config_path`、按优先级排序的 `files` 和目录 `revision`。默认 GET 返回完整的只读生效映射 `content`，并带 `warnings`、`warning_count`、`warnings_truncated`。用 `?file=<URL 编码的文件名>` 读取选中的文件及其字节数 `size`，响应同样带风险提示。选中超过 4 MiB 的文件时返回 `editable:false`、`content:null` 且不检查该文件的风险，但仍可重命名、删除和排序；合并视图仍会检查这些映射。
 - `POST /v0/management/keyword-replacer/mapping-files` 接收 `action` 和 `revision`。`create`、`update`、`rename`、`delete` 用 `file` 指定文件。`create` 可附 `content`，默认创建 `{}`。`update` 需要 `content`，`rename` 需要 `new_name`。`reorder` 用 `order` 提交从高到低的完整文件名列表，可用 `file` 指定响应选中的文件。成功后返回新目录状态，包含同上的风险提示字段。修订号过期返回 HTTP 409 `config_changed`，目标同名返回 HTTP 409 `file_exists`。
-- `GET /v0/management/keyword-replacer/stats` 读取当前进程的统计。
+- `mapping-files` 的读取响应含 `status`，其中 `active`、`disk`、`in_sync`、`invalid` 和 `loaded_at` 表示已加载数量、磁盘数量、一致性、磁盘合并错误和加载时间。清单请求不解析有变更的文件。将 `{"action":"reload","revision":"当前修订号"}` 提交到同一接口会重新校验并应用磁盘映射，不改写词表。
+- `POST /v0/management/keyword-replacer/preview` 接收 `{"text":"private public","mode":"text"}`。`mode` 可选 `text`、`tool` 或 `stream`，流式模式需给出正整数 `chunk_size`。模拟草稿时另传 `file`、`revision` 和 `content`。响应包含 `masked`、`restored`、`equal`、`count` 及 `hits`。文本命中位置使用 UTF-8 字节偏移，工具参数的偏移为 -1。
+- `GET /v0/management/keyword-replacer/stats` 读取进程指标、目录累计计数和存储状态。附加 `?view=details` 查看文件、模型、协议、字段分类、最近命中和诊断。再传 `file` 和从 1 开始的 `page` 可读取指定文件的生效词条，每页 100 条。仅此明细查询从当前映射读取原词，超过 512 字节时只显示首尾预览。
+- `POST /v0/management/keyword-replacer/stats/reset` 需提交 `{"confirm":true}`。成功后清零本进程计数、最近命中和当前目录的累计统计，不删除映射，不影响在途还原。
 - `POST /v0/management/keyword-replacer/recommend` 接收 `{file, overwrite, items:[{value, nonce}]}`，返回推荐替换值、两侧风险和冲突。`items` 最多 500 条，单条 `value` 最多 4096 字节；`overwrite` 用于整文件生成，忽略“原词已存在”和同文件旧替换值冲突。
 
 4 MiB 是单份可编辑正文的字节上限。上传正文超限时返回 HTTP 413。磁盘上的合法大文件仍参与运行时匹配、目录修订和操作前的合并校验。单文件保存与独立排序使用单文件原子替换。
@@ -195,7 +224,13 @@ CPAMP v1.14.11 会在插件菜单中以 iframe 加载页面。登录同源的 CP
 - `active_requests` 统计当前保留重放或恢复状态的请求数。
 - `mapping_count`：当前进程已加载的映射数。
 
-统计只在内存中累计，进程重启后归零。
+前两项保留原有进程口径，重启后归零。`total_mask_operations`、`total_unmask_operations` 和 `hits` 按映射目录累计。`hits` 按字面量每次实际替换计数，同一轮的重复词逐次计数。请求轮数与响应分块数单位不同，不能相除得到还原率。
+
+“命中分析与诊断”按需读取详情。点击文件可查看当前生效词条的次数和最后命中时间。每个词按文件名和原词标识，改名后单独累计。移除词条不扣减历史总量。最多保留 20 万个词条标识，达到上限后新增词仍计入总量并产生容量提示。超过 128 个不同模型名后新模型归入 `(other)`。最近 50 个命中轮次仅存于内存，只保留时间、模型、协议、命中数量和字段类型。
+
+诊断按可观察到的事件计数，包括无法解析的载荷、请求或轮次容量不足、工具或 SSE 缓存超限、分块序号中断、轮次不明确，以及已发送前缀导致无法还原的增量。模型没有回显某个替换值时，插件无法据此判断还原失败。
+
+累计数据在首次变化约 30 秒后和插件正常关闭时写入 `config_path/.keyword-replacer.stats`，异常退出可能丢失尚未保存的增量。记录包含模型名、协议、字段及诊断汇总，词条键为文件名和原词的 SHA-256 摘要，文件不含词表明文、请求正文、响应正文或最近命中列表。摘要不提供加密保护。多进程使用目录锁合并增量，其他进程的变化在下次写入时同步。清零会更新统计代次，尚未同步的旧代次增量会丢弃。统计文件不可读或写入失败时，面板显示提示并继续内存计数，不阻断请求。
 
 ## 协议载荷处理
 

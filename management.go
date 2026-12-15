@@ -19,6 +19,7 @@ import (
 const (
 	managementMappingsPath = "/v0/management/" + pluginID + "/mapping-files"
 	managementStatsPath    = "/v0/management/" + pluginID + "/stats"
+	managementPreviewPath  = "/v0/management/" + pluginID + "/preview"
 	resourceSettingsPath   = "/v0/resource/plugins/" + pluginID + "/settings"
 	maxMappingFileSize     = 4 << 20
 	// Management writes carry one file plus JSON escaping; keep the envelope
@@ -48,24 +49,18 @@ type nativeResourceRoute struct {
 }
 
 type mappingConfigDocument struct {
-	ConfigPath        string           `json:"config_path"`
-	File              string           `json:"file"`
-	Files             []string         `json:"files"`
-	Content           *string          `json:"content"`
-	Editable          bool             `json:"editable"`
-	Truncated         bool             `json:"truncated,omitempty"`
-	Size              int64            `json:"size"`
-	Revision          string           `json:"revision"`
-	Warnings          []mappingWarning `json:"warnings,omitempty"`
-	WarningCount      int              `json:"warning_count,omitempty"`
-	WarningsTruncated bool             `json:"warnings_truncated,omitempty"`
-}
-
-type statisticsDocument struct {
-	MaskOperations   uint64 `json:"mask_operations"`
-	UnmaskOperations uint64 `json:"unmask_operations"`
-	ActiveRequests   int    `json:"active_requests"`
-	MappingCount     int    `json:"mapping_count"`
+	Status            mappingLoadStatus `json:"status"`
+	ConfigPath        string            `json:"config_path"`
+	File              string            `json:"file"`
+	Files             []string          `json:"files"`
+	Content           *string           `json:"content"`
+	Editable          bool              `json:"editable"`
+	Truncated         bool              `json:"truncated,omitempty"`
+	Size              int64             `json:"size"`
+	Revision          string            `json:"revision"`
+	Warnings          []mappingWarning  `json:"warnings,omitempty"`
+	WarningCount      int               `json:"warning_count,omitempty"`
+	WarningsTruncated bool              `json:"warnings_truncated,omitempty"`
 }
 
 type managementErrorDocument struct {
@@ -93,13 +88,15 @@ func registerManagement() ([]byte, error) {
 		{
 			Method:      http.MethodGet,
 			Path:        bridgeBasePath + "/stats",
-			Description: "Read in-memory mask and unmask statistics.",
+			Description: "Read operation counts, usage breakdowns and diagnostics.",
 		},
 		{
 			Method:      http.MethodPost,
 			Path:        bridgeBasePath + "/recommend",
 			Description: "Preview shape-preserving replacement values for protected strings.",
 		},
+		{Method: http.MethodPost, Path: bridgeBasePath + "/preview", Description: "Simulate literal substitutions and echo restoration without saving."},
+		{Method: http.MethodPost, Path: bridgeBasePath + "/stats/reset", Description: "Clear usage counters and recent hit metadata."},
 	}
 	return okEnvelope(nativeManagementRegistration{
 		Routes: routes,
@@ -156,7 +153,24 @@ func handleManagement(raw []byte) ([]byte, error) {
 		return okEnvelope(managementJSONResponse(http.StatusOK, document))
 	case requestPath == managementStatsPath &&
 		method == http.MethodGet:
+		if req.Query.Get("view") == "details" {
+			cfg := state.config.Load()
+			return okEnvelope(managementJSONResponse(http.StatusOK, cfg.usageDetails(req.Query)))
+		}
 		return okEnvelope(managementJSONResponse(http.StatusOK, currentStatistics()))
+	case requestPath == managementStatsPath+"/reset" && method == http.MethodPost:
+		var input struct {
+			Confirm bool `json:"confirm"`
+		}
+		if len(req.Body) > 256 || json.Unmarshal(req.Body, &input) != nil || !input.Confirm {
+			return okEnvelope(managementErrorResponse(http.StatusBadRequest, "confirmation_required", "请确认清零统计。"))
+		}
+		if err := state.config.Load().stats.reset(); err != nil {
+			return okEnvelope(managementErrorResponse(http.StatusInternalServerError, "stats_write_failed", "统计文件写入失败，已保留原统计。"))
+		}
+		return okEnvelope(managementJSONResponse(http.StatusOK, currentStatistics()))
+	case requestPath == managementPreviewPath && method == http.MethodPost:
+		return okEnvelope(handlePreview(req.Body))
 	case requestPath == managementRecommendPath &&
 		method == http.MethodPost:
 		if len(req.Body) > maxManagementBodyBytes {
@@ -233,11 +247,11 @@ func updateMappingConfigDocument(raw []byte) (mappingConfigDocument, *mappingUpd
 		return mappingConfigDocument{}, &mappingUpdateError{http.StatusPreconditionRequired, "revision_required", "read the mapping directory and supply its revision"}
 	}
 	switch change.Action {
-	case "create", "update", "rename", "delete", "reorder":
+	case "create", "update", "rename", "delete", "reorder", "reload":
 	default:
-		return mappingConfigDocument{}, &mappingUpdateError{http.StatusBadRequest, "invalid_action", "action must be create, update, rename, delete, or reorder"}
+		return mappingConfigDocument{}, &mappingUpdateError{http.StatusBadRequest, "invalid_action", "unknown mapping action"}
 	}
-	if (change.Action != "reorder" && !validMappingFilename(change.File)) || (change.Action == "rename" && !validMappingFilename(change.NewName)) {
+	if (change.Action != "reorder" && change.Action != "reload" && !validMappingFilename(change.File)) || (change.Action == "rename" && !validMappingFilename(change.NewName)) {
 		return mappingConfigDocument{}, &mappingUpdateError{http.StatusBadRequest, "invalid_filename", "use a filename ending in .json, without directory separators"}
 	}
 
@@ -266,6 +280,17 @@ func updateMappingConfigDocument(raw []byte) (mappingConfigDocument, *mappingUpd
 		return mappingConfigDocument{}, &mappingUpdateError{
 			http.StatusConflict, "config_changed", errMappingFileChanged.Error(),
 		}
+	}
+	if change.Action == "reload" {
+		cfg, err = snapshot.publish(cfg)
+		if err != nil {
+			return mappingConfigDocument{}, &mappingUpdateError{http.StatusConflict, "reload_failed", err.Error()}
+		}
+		document, err := snapshot.document(cfg, "", false)
+		if err != nil {
+			return mappingConfigDocument{}, &mappingUpdateError{http.StatusConflict, "config_changed", err.Error()}
+		}
+		return document, nil
 	}
 
 	versions := snapshot.versions
@@ -398,16 +423,5 @@ func mappingWriteError(action string, err error) *mappingUpdateError {
 		return &mappingUpdateError{http.StatusBadRequest, "invalid_filename", "the mapping filename is too long for this filesystem"}
 	default:
 		return &mappingUpdateError{http.StatusInternalServerError, "write_failed", action + " mapping file failed"}
-	}
-}
-
-func currentStatistics() statisticsDocument {
-	state.mu.RLock()
-	defer state.mu.RUnlock()
-	return statisticsDocument{
-		MaskOperations:   state.maskOperations.Load(),
-		UnmaskOperations: state.unmaskOperations.Load(),
-		ActiveRequests:   len(state.active),
-		MappingCount:     state.config.Load().rules.size(),
 	}
 }

@@ -14,7 +14,7 @@ endif
 
 TARGET := $(OUT_DIR)/$(PLUGIN_ID).$(EXT)
 
-.PHONY: build test test-web test-all install clean
+.PHONY: build test test-web test-all test-abi package install clean
 
 build:
 	mkdir -p $(OUT_DIR)
@@ -32,6 +32,13 @@ test-web:
 	fi
 
 test-all: test test-web
+
+test-abi:
+	CGO_ENABLED=1 go test -count=1 -run '^TestNativeABI$$' -v .
+
+package: build
+	go run ./cmd/package -bin "$(OUT_DIR)" -out "$(OUT_DIR)/dist"
+	cd "$(OUT_DIR)/dist" && cat *.zip.sha256 > checksums.txt
 
 install: build
 	@set -eu; \

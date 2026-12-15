@@ -726,6 +726,9 @@ func (s *sseStream) chunk(raw []byte, rewrite func([]byte, string) []byte, deliv
 	}
 	switch {
 	case len(data)-cut > maxPendingSSE:
+		if delivery != nil {
+			delivery.stats.note("sse_limit")
+		}
 		s.oversized = true
 		s.name = ""
 		s.breaks = nil

@@ -11,6 +11,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 var (
@@ -23,6 +24,60 @@ var (
 type mappingDirectoryState struct {
 	registered bool
 	present    bool
+	loadedAt   int64
+	digest     [sha256.Size]byte
+	counts     mappingCounts
+}
+
+type mappingCounts struct {
+	Total     int `json:"total"`
+	Effective int `json:"effective"`
+	Shadowed  int `json:"shadowed"`
+}
+
+type mappingLoadStatus struct {
+	Version  string         `json:"version"`
+	LoadedAt int64          `json:"loaded_at"`
+	InSync   bool           `json:"in_sync"`
+	Active   mappingCounts  `json:"active"`
+	Disk     *mappingCounts `json:"disk,omitempty"`
+	Invalid  bool           `json:"invalid,omitempty"`
+}
+
+// The editor revision also changes on inode replacement. For load status only
+// compare bytes, names and actual priority, including shadowed definitions.
+func (snapshot mappingEditorSnapshot) digest() [sha256.Size]byte {
+	hash := sha256.New()
+	for _, name := range snapshot.priority {
+		version := snapshot.versions[name]
+		io.WriteString(hash, name)
+		hash.Write([]byte{0})
+		hash.Write(version.Digest[:])
+	}
+	var digest [sha256.Size]byte
+	hash.Sum(digest[:0])
+	return digest
+}
+
+func (snapshot mappingEditorSnapshot) recordLoad(counts mappingCounts) {
+	state.mappingDir = mappingDirectoryState{registered: true, present: snapshot.dirInfo != nil, loadedAt: time.Now().UnixMilli(), digest: snapshot.digest(), counts: counts}
+}
+
+func (snapshot mappingEditorSnapshot) loadStatus(list bool) mappingLoadStatus {
+	loaded := state.mappingDir
+	status := mappingLoadStatus{Version: pluginVersion, LoadedAt: loaded.loadedAt, Active: loaded.counts,
+		InSync: loaded.registered && loaded.digest == snapshot.digest()}
+	if status.InSync {
+		status.Disk = &status.Active
+	} else if !list {
+		_, _, counts, err := snapshot.mergeDisk()
+		if err == nil {
+			status.Disk = &counts
+		} else {
+			status.Invalid = true
+		}
+	}
+	return status
 }
 
 var mappingRevision struct {
@@ -244,6 +299,18 @@ func (snapshot mappingEditorSnapshot) checkUnchanged() error {
 }
 
 func (snapshot mappingEditorSnapshot) merge(order []string, replaced, original string, content []byte) ([]replacementRule, map[string]string, error) {
+	return snapshot.mergeCounting(order, replaced, original, content, nil)
+}
+
+func (snapshot mappingEditorSnapshot) mergeDisk() ([]replacementRule, map[string]string, mappingCounts, error) {
+	var counts mappingCounts
+	rules, sources, err := snapshot.mergeCounting(snapshot.priority, "", "", nil, &counts)
+	counts.Effective = len(rules)
+	counts.Shadowed = counts.Total - counts.Effective
+	return rules, sources, counts, err
+}
+
+func (snapshot mappingEditorSnapshot) mergeCounting(order []string, replaced, original string, content []byte, counts *mappingCounts) ([]replacementRule, map[string]string, error) {
 	return mergeMappingFilesWithSources(snapshot.dir, order, func(name string) ([]replacementRule, error) {
 		if name == replaced {
 			if content != nil {
@@ -267,6 +334,9 @@ func (snapshot mappingEditorSnapshot) merge(order []string, replaced, original s
 		if err == nil && !sameMappingVersion(snapshot.versions[name], version) {
 			err = errMappingFileChanged
 		}
+		if counts != nil {
+			counts.Total += len(rules)
+		}
 		return rules, err
 	})
 }
@@ -275,7 +345,7 @@ func (snapshot mappingEditorSnapshot) publish(cfg *compiledConfig) (*compiledCon
 	if snapshot.dirInfo == nil && state.mappingDir.present {
 		return cfg, mappingDirectoryMissing(snapshot.dir)
 	}
-	mappings, sources, err := snapshot.merge(snapshot.priority, "", "", nil)
+	mappings, sources, counts, err := snapshot.mergeDisk()
 	if err != nil {
 		return cfg, err
 	}
@@ -287,6 +357,7 @@ func (snapshot mappingEditorSnapshot) publish(cfg *compiledConfig) (*compiledCon
 		return cfg, err
 	}
 	publishConfig(&compiled)
+	snapshot.recordLoad(counts)
 	if err := snapshot.finishRecovery(); err != nil {
 		return state.config.Load(), err
 	}
@@ -311,6 +382,9 @@ func currentMappingEditorSnapshot(cfg *compiledConfig, lock *mappingDirectoryLoc
 	}
 	if err == nil && snapshot.pending != nil {
 		cfg, err = snapshot.publish(cfg)
+		if err == nil {
+			snapshot.pending = nil
+		}
 	}
 	return snapshot, cfg, err
 }
@@ -338,6 +412,7 @@ func readMappingConfigDocument(name string, list bool) (mappingConfigDocument, e
 func (snapshot mappingEditorSnapshot) document(cfg *compiledConfig, selected string, list bool) (mappingConfigDocument, error) {
 	doc := mappingConfigDocument{
 		ConfigPath: snapshot.dir, File: selected, Files: snapshot.priority, Revision: snapshot.revision(cfg),
+		Status: snapshot.loadStatus(list),
 	}
 	if doc.Files == nil {
 		doc.Files = []string{}

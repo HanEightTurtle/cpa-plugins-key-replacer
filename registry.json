@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "plugins": [
+    {
+      "id": "keyword-replacer",
+      "name": "Keyword Replacer",
+      "author": "HanEightTurtle",
+      "description": "Apply explicit literal mappings to text and tool data, restore matched terms in responses, and inspect usage in the management panel.",
+      "repository": "https://github.com/HanEightTurtle/cpa-plugins-key-replacer",
+      "tags": ["interceptor", "mapping", "tools"],
+      "locales": {
+        "zh-CN": {
+          "description": "按自定义词表替换正文和工具数据，按会话还原命中的词，支持映射模拟、命中统计和流式诊断。"
+        }
+      }
+    }
+  ]
+}

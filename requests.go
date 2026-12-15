@@ -133,6 +133,7 @@ func binaryMedia(headers http.Header) bool {
 
 func processRequest(req pluginapi.RequestInterceptRequest) (pluginapi.RequestInterceptResponse, error) {
 	if req.RequestID == "" {
+		state.config.Load().stats.note("missing_request_id")
 		// Fail open: without an ID the plugin can neither mask nor restore, and
 		// rejecting the request would be a worse outcome than passing it through.
 		return pluginapi.RequestInterceptResponse{}, nil
@@ -146,12 +147,14 @@ func processRequest(req pluginapi.RequestInterceptRequest) (pluginapi.RequestInt
 	}
 	doc := bytes.TrimSpace(req.Body)
 	if len(doc) == 0 || doc[0] != '{' {
+		state.config.Load().stats.note("request_parse")
 		return pluginapi.RequestInterceptResponse{}, nil
 	}
 	format := requestFormat{req.SourceFormat, req.Model, req.RequestedModel}
 	root, err := decodeJSONObject(doc)
 	if err != nil {
 		// A body the plugin cannot parse is not a reason to fail the turn.
+		state.config.Load().stats.note("request_parse")
 		return pluginapi.RequestInterceptResponse{}, nil
 	}
 	if !state.config.Load().rewritesAnything() {
@@ -161,6 +164,7 @@ func processRequest(req pluginapi.RequestInterceptRequest) (pluginapi.RequestInt
 	}
 	s := startRequest(req.RequestID)
 	if s == nil {
+		state.config.Load().stats.note("request_capacity")
 		// At capacity the request still goes upstream untouched rather than
 		// surfacing a 503 for a purely cosmetic rewrite.
 		return pluginapi.RequestInterceptResponse{}, nil
@@ -184,7 +188,7 @@ func processRequest(req pluginapi.RequestInterceptRequest) (pluginapi.RequestInt
 		case replay.rewritten:
 			return pluginapi.RequestInterceptResponse{}, nil
 		case replay.original:
-			body, _, err := rewriteRequest(root, replay.format, s.config)
+			body, _, err := rewriteRequest(root, replay.format, s.config, nil)
 			return pluginapi.RequestInterceptResponse{Body: body, ClearHeaders: changedBodyHeaders(body)}, err
 		}
 		if !followup {
@@ -193,11 +197,13 @@ func processRequest(req pluginapi.RequestInterceptRequest) (pluginapi.RequestInt
 		}
 	}
 	if followup && len(s.waiting)+len(s.byID) >= maxOpenTurns {
+		s.config.stats.note("turn_capacity")
 		// Too many overlapping turns: let this frame through untouched instead
 		// of breaking the connection with a spurious error status.
 		return pluginapi.RequestInterceptResponse{}, nil
 	}
-	body, matched, err := rewriteRequest(root, format, s.config)
+	var hits requestHits
+	body, matched, err := rewriteRequest(root, format, s.config, &hits)
 	if err != nil {
 		return pluginapi.RequestInterceptResponse{}, err
 	}
@@ -216,7 +222,7 @@ func processRequest(req pluginapi.RequestInterceptRequest) (pluginapi.RequestInt
 			matched[i].request, matched[i].upstream = matched[i].upstream, matched[i].request
 		}
 		turn.restore = newMatcher(matched)
-		state.maskOperations.Add(1)
+		s.config.stats.record(s.config, format, hits)
 	}
 	if protocol == protocolInteractions {
 		turn.restore = turn.restore.inherit(turn.history.lookup(turn.parent))

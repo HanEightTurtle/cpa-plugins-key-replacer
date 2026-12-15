@@ -244,7 +244,7 @@ func (scope compiledScope) matches(protocol, model, requestedModel string) bool 
 
 // Strip text and tool results before injection. Call arguments receive literal
 // mappings only. An untouched document keeps its wire bytes.
-func rewriteRequest(root map[string]any, req requestFormat, cfg *compiledConfig) ([]byte, []compiledRule, error) {
+func rewriteRequest(root map[string]any, req requestFormat, cfg *compiledConfig, hits *requestHits) ([]byte, []compiledRule, error) {
 	protocol := req.protocol
 	changed := false
 	if !supportsProtocol(protocol) {
@@ -289,24 +289,21 @@ func rewriteRequest(root map[string]any, req requestFormat, cfg *compiledConfig)
 		}
 	}
 	var matched []compiledRule
-	var seen map[string]bool
 	if cfg.rules != nil {
-		replace := func(text string) string {
-			return cfg.rules.replace(text, func(rule compiledRule) {
-				if seen == nil {
-					seen = make(map[string]bool)
-				}
-				if !seen[rule.request] {
-					seen[rule.request] = true
-					matched = append(matched, rule)
-				}
-			})
+		replace := func(field string) func(string) string {
+			return func(text string) string {
+				return cfg.rules.replace(text, func(rule compiledRule) {
+					if hits != nil && hits.add(rule.request, field) {
+						matched = append(matched, rule)
+					}
+				})
+			}
 		}
 		if protocol == protocolSpeech {
-			changed = transformStringField(root, "text", roleUser, "all", replace) || changed
+			changed = transformStringField(root, "text", roleUser, "all", replace("text")) || changed
 		} else {
-			changed = transformPayloadText(root, protocol, "all", replace) || changed
-			changed = (toolFields{target: "all", text: replace, calls: true}).history(root, protocol) || changed
+			changed = transformPayloadText(root, protocol, "all", replace("text")) || changed
+			changed = (toolFields{target: "all", text: replace("arguments"), result: replace("result"), calls: true}).history(root, protocol) || changed
 		}
 	}
 	if !changed {

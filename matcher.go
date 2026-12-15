@@ -120,6 +120,16 @@ func (m *keywordMatcher) replace(text string, hit func(compiledRule)) string {
 // only if those delivered bytes are also the start of its replacement.
 // Never hold output hostage to a final callback which CPA cannot provide.
 func (m *keywordMatcher) replaceDelta(prior, text string, hit func(compiledRule), trackTail bool) (string, string) {
+	return m.scanDelta(prior, text, hit, trackTail, nil)
+}
+
+type deltaObserver struct {
+	// Only preview calls can stop a scan, to bound output amplification.
+	accept         func(compiledRule, int, int, int) bool
+	prefixConflict bool
+}
+
+func (m *keywordMatcher) scanDelta(prior, text string, hit func(compiledRule), trackTail bool, observer *deltaObserver) (string, string) {
 	if m == nil {
 		return text, ""
 	}
@@ -137,9 +147,19 @@ func (m *keywordMatcher) replaceDelta(prior, text string, hit func(compiledRule)
 			tail = pos
 		}
 		emitted := max(0, start-pos)
-		if rule == nil || len(rule.request) <= emitted || !strings.HasPrefix(rule.upstream, input[pos:pos+emitted]) {
+		if rule == nil || len(rule.request) <= emitted {
 			pos++
 			continue
+		}
+		if !strings.HasPrefix(rule.upstream, input[pos:pos+emitted]) {
+			if observer != nil {
+				observer.prefixConflict = true
+			}
+			pos++
+			continue
+		}
+		if observer != nil && observer.accept != nil && !observer.accept(*rule, pos-start, out.Len()+max(pos, start)-last, emitted) {
+			return text, ""
 		}
 		out.WriteString(input[last:max(pos, start)])
 		out.WriteString(rule.upstream[emitted:])

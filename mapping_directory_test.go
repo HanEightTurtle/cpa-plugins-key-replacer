@@ -589,3 +589,35 @@ func TestMappingReadReportsBusyLock(t *testing.T) {
 		t.Fatalf("busy read touched the live journal: %v", err)
 	}
 }
+
+func TestRecoveredPendingJournalIsClearedBeforePublish(t *testing.T) {
+	setTestConfig(t, defaultPluginConfig())
+	dir := t.TempDir()
+	writeMappingTestFile(t, dir, "A.json", `{"alpha":"bravo"}`)
+	configureForTest(t, pluginConfig{ConfigPath: dir})
+	lock, err := lockMappingDirectory(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.close()
+	snapshot, err := readMappingEditorSnapshot(dir, lock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := snapshot.prepareChange(mappingChange{Action: "create", File: "B.json"}, []byte(`{"gamma":"delta"}`), []string{"A.json", "B.json"}); err != nil {
+		t.Fatal(err)
+	}
+	recovered, cfg, err := currentMappingEditorSnapshot(state.config.Load(), lock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recovered.pending != nil {
+		t.Fatal("recovered journal left pending state for a later reload")
+	}
+	if _, err := recovered.publish(cfg); err != nil {
+		t.Fatalf("second publish after recovery failed: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, mappingPendingFilename)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("pending journal still exists: %v", err)
+	}
+}

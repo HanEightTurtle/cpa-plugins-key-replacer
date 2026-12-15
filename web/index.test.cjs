@@ -452,3 +452,90 @@ test('whole-file recommendation previews replacements and confirms the update', 
   await settle();
   assert.equal(ui.element('recommendDialog').open, false);
 });
+
+test('draft preview highlights exact UTF-8 spans and never saves the file', async () => {
+  const ui = await editing();
+  ui.element('sampleText').value = '词 alpha bravo';
+  ui.element('useDraft').checked = true;
+  const pending = ui.element('runSample').click();
+  const req = ui.last();
+  assert.equal(req.path, '/v0/management/keyword-replacer/preview');
+  assert.deepEqual(JSON.parse(req.body), {mode:'text', text:'词 alpha bravo', content:draft, file:first, revision:'first'});
+  req.reply(200, {masked:'词 bravo bravo',restored:'词 alpha alpha',equal:false,count:1,
+    hits:[{input_start:4, output_start:4, request:'alpha', upstream:'bravo', file:first}]});
+  await pending;
+  const marked = ui.element('sampleOriginal').children.find(child => child.tagName === 'mark');
+  assert.equal(marked.textContent, 'alpha');
+  assert.match(ui.element('sampleStatus').textContent, /不同/);
+  assert.match(ui.element('sampleHits').textContent, /A.json/);
+  assert.equal(ui.element('editor').value, draft);
+  assert.equal(ui.last(), req);
+  ui.element('clearSample').click();
+  assert.equal(ui.element('sampleOutput').hidden, true);
+  assert.equal(ui.element('sampleOriginal').children.length, 0);
+});
+
+test('a stale simulation cannot overwrite an edited sample', async () => {
+  const ui = await editing();
+  ui.element('sampleText').value = 'private';
+  ui.element('sampleMode').value = 'stream';
+  ui.element('chunkSize').value = '3';
+  const pending = ui.element('runSample').click();
+  const req = ui.last();
+  assert.deepEqual(JSON.parse(req.body), {text:'private',mode:'stream',chunk_size:3});
+  ui.element('sampleText').value = 'latest';
+  ui.element('sampleText').input();
+  req.reply(200, {masked:'public',restored:'public',equal:false,count:1,chunks:2,hits:[]});
+  await pending;
+  assert.equal(ui.element('sampleOutput').hidden, true);
+  assert.equal(ui.element('runSample').disabled, false);
+});
+
+test('only explicit disk application publishes changes, with the current revision', async () => {
+  const ui = await connected();
+  const status = {version:'0.8.0',loaded_at:1,active:{effective:1},disk:{total:2,shadowed:0},in_sync:false};
+  ui.preview.reply(200, {...documentData('rev', '',original),status});
+  await settle();
+  assert.match(ui.element('loadState').textContent,/磁盘内容已变化/);
+  assert.equal(ui.element('applyDisk').hidden, false);
+  const apply = ui.element('applyDisk').click();
+  const req = assertPost(ui,{action:'reload',file:'',revision:'rev'});
+  req.reply(200,{...documentData('published','',draft),status:{...status,in_sync:true}});
+  await apply;
+  assert.equal(ui.element('applyDisk').hidden,true);
+  assert.match(ui.element('loadState').textContent,/一致/);
+});
+
+test('usage details are opt-in, drill down by filename and require confirmation for reset', async () => {
+  const ui = await connected();
+  ui.preview.reply(200,documentData('ready','',original));
+  await settle();
+  assert.equal(ui.requests.filter(r => r.path.includes('view=details')).length,0);
+  ui.element('usagePanel').open = true;
+  const opened = ui.element('usagePanel').toggle();
+  const data = {page:1, models:{demo:2}, protocols:{openai:2},fields:{text:2}, diagnostics:{prefix_conflict:1},
+    files:[{file:first,total:1,used:1,hits:2,last:5}],recent:[{model:'demo',protocol:'openai',hits:2,time:5,fields:{text:2}}]};
+  ui.last().reply(200,data);
+  await opened;
+  assert.match(ui.element('diagnostics').textContent,/已发送前缀/);
+  assert.equal(ui.element('recentHits').children.length,1);
+  const drill = ui.element('fileUsage').children[0].children[0].children[0].click();
+  assert.equal(ui.last().path,stats+'?view=details&file=A.json&page=1');
+  ui.last().reply(200,{...data,total:1,terms:[{word:'<script>',hits:2,last:5}]});
+  await drill;
+  assert.equal(ui.element('termUsage').children[0].children[0].textContent,'<script>');
+  const count = ui.requests.length;
+  ui.element('resetStats').click();
+  ui.element('cancelReset').click();
+  assert.equal(ui.requests.length,count);
+  ui.element('resetStats').click();
+  const reset = ui.element('confirmReset').click();
+  assert.equal(ui.last().path,stats+'/reset');
+  assert.deepEqual(JSON.parse(ui.last().body),{confirm:true});
+  ui.last().reply(200,{});
+  await settle();
+  ui.last().reply(200,{files:[],page:1});
+  await reset;
+  assert.equal(ui.element('termUsagePanel').hidden,true);
+  assert.match(ui.element('diagnostics').textContent,/暂无/);
+});
