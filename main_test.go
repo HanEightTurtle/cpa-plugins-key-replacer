@@ -214,6 +214,16 @@ func TestRegistrationDeclaresAllRequiredCapabilities(t *testing.T) {
 			t.Fatalf("unexpected capability %q: before-auth requires the full request and metadata", capability)
 		}
 	}
+	rawCapabilities := decodeEnvelopeResult[struct {
+		Capabilities map[string]json.RawMessage `json:"capabilities"`
+	}](t, raw)
+	for _, capability := range []string{
+		"session_binding_advisor", "session_binding_outcome_observer",
+	} {
+		if _, present := rawCapabilities.Capabilities[capability]; present {
+			t.Fatalf("unexpected session-binding capability %q", capability)
+		}
+	}
 }
 
 func TestDefaultPluginConfigHasNoImplicitRules(t *testing.T) {
@@ -345,7 +355,7 @@ func TestConfigureRejectsInvalidRules(t *testing.T) {
 
 func TestLifecycleNegotiatesSchemaVersion(t *testing.T) {
 	for _, method := range []string{pluginabi.MethodPluginRegister, pluginabi.MethodPluginReconfigure} {
-		for _, version := range []uint32{11, 12, 13, 14} {
+		for _, version := range []uint32{11, 12, 13, 14, 15, 16} {
 			t.Run(fmt.Sprintf("%s/%d", method, version), func(t *testing.T) {
 				setTestConfig(t, defaultPluginConfig())
 				raw, _ := json.Marshal(lifecycleRequest{SchemaVersion: version})

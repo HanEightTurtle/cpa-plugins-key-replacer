@@ -59,9 +59,10 @@ func TestNativeABI(t *testing.T) {
 		}
 		input.WriteString(method + "\t" + string(raw) + "\n")
 	}
-	for _, schema := range []uint32{12, 13} {
+	schemas := []uint32{12, 13, 15}
+	for _, schema := range schemas {
 		method := "plugin.register"
-		if schema == 13 {
+		if schema != 12 {
 			method = "plugin.reconfigure"
 		}
 		call(method, lifecycleRequest{SchemaVersion: schema, ConfigYAML: []byte("config_path: mappings\n")})
@@ -75,26 +76,29 @@ func TestNativeABI(t *testing.T) {
 	cmd := exec.Command(host, "./"+lib)
 	cmd.Dir, cmd.Stdin = dir, &input
 	out := bytes.Split(bytes.TrimSpace(run(cmd)), []byte("\n"))
-	if len(out) != 8 {
-		t.Fatalf("expected 8 RPC results, got %d", len(out))
+	base := len(schemas)
+	if len(out) != base+6 {
+		t.Fatalf("expected %d RPC results, got %d", base+6, len(out))
 	}
-	for i := range 2 {
+	for i, wantSchema := range schemas {
 		reg := decodeEnvelopeResult[registration](t, out[i])
-		if reg.SchemaVersion != uint32(12+i) || !reg.Capabilities.ManagementAPI || reg.Metadata.Version != pluginVersion ||
-			reg.Capabilities.ResponseInterceptorOmitRequestBodies != (i == 1) {
+		wantOmit := wantSchema >= 13
+		if reg.SchemaVersion != wantSchema || !reg.Capabilities.ManagementAPI || reg.Metadata.Version != pluginVersion ||
+			reg.Capabilities.ResponseInterceptorOmitRequestBodies != wantOmit ||
+			reg.Capabilities.StreamChunkOmitRequestBodiesOnHeaderInit != wantOmit {
 			t.Fatal(reg)
 		}
 	}
-	menu := decodeEnvelopeResult[nativeManagementRegistration](t, out[2])
-	page := decodeEnvelopeResult[pluginapi.ManagementResponse](t, out[3])
+	menu := decodeEnvelopeResult[nativeManagementRegistration](t, out[base])
+	page := decodeEnvelopeResult[pluginapi.ManagementResponse](t, out[base+1])
 	if len(menu.Resources) != 1 || page.StatusCode != 200 || !bytes.Equal(page.Body, managementPage) {
 		t.Fatal("embedded settings page mismatch")
 	}
-	req := decodeEnvelopeResult[pluginapi.RequestInterceptResponse](t, out[4])
-	resp := decodeEnvelopeResult[pluginapi.ResponseInterceptResponse](t, out[5])
+	req := decodeEnvelopeResult[pluginapi.RequestInterceptResponse](t, out[base+2])
+	resp := decodeEnvelopeResult[pluginapi.ResponseInterceptResponse](t, out[base+3])
 	requireJSONEqual(t, req.Body, `{"input":"alias"}`)
 	requireJSONEqual(t, resp.Body, `{"output_text":"original"}`)
-	for _, raw := range out[6:] {
+	for _, raw := range out[base+4:] {
 		decodeEnvelopeResult[struct{}](t, raw)
 	}
 }
