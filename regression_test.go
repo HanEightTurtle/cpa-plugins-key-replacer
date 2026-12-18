@@ -179,7 +179,7 @@ func TestMappingFilenameRejectsOverlongName(t *testing.T) {
 	}
 }
 
-// CPA v8.1.29 rejects any registration whose metadata omits name, version,
+// CPA v8.1.29 and newer reject any registration whose metadata omits name, version,
 // author or repository, so these fields are part of the ABI contract.
 func TestRegistrationMetadataSatisfiesHostValidation(t *testing.T) {
 	registration := pluginRegistration()
@@ -282,7 +282,7 @@ func TestMappingCreateRespectsDirectoryLimits(t *testing.T) {
 	})
 }
 
-// CPA v8.1.29 treats /responses/compact as a first-class Responses turn. It
+// CPA v8.1.29 and newer treat /responses/compact as a first-class Responses turn. It
 // carries the same input/instructions payload as a normal response, so masking
 // must run before the compaction summary is generated.
 func TestResponsesCompactUsesTheNormalRewritePipeline(t *testing.T) {

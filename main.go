@@ -80,9 +80,9 @@ const (
 	// rpcSchemaVersion is the newest contract compiled into the plugin. The
 	// registration reports the lower of the host and plugin schema versions so
 	// a v8.1.21 or newer host gets schema 13 request-body omission and a
-	// v8.1.20 host keeps the schema 12 contract. v8.1.29 raises the newest
-	// schema to 15 for optional session-binding capabilities this plugin does
-	// not declare.
+	// v8.1.20 host keeps the schema 12 contract. v8.1.29 raised the newest
+	// schema to 15 and v8.1.30 raised it to 16 for optional session-binding
+	// capabilities this plugin does not declare.
 	minimumRPCSchemaVersion uint32 = 12
 	rpcSchemaVersion               = pluginabi.SchemaVersion
 )

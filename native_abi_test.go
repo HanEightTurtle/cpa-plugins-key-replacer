@@ -59,7 +59,7 @@ func TestNativeABI(t *testing.T) {
 		}
 		input.WriteString(method + "\t" + string(raw) + "\n")
 	}
-	schemas := []uint32{12, 13, 15}
+	schemas := []uint32{12, 13, 15, 16}
 	for _, schema := range schemas {
 		method := "plugin.register"
 		if schema != 12 {

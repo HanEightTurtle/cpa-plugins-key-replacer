@@ -218,7 +218,7 @@ func TestRegistrationDeclaresAllRequiredCapabilities(t *testing.T) {
 		Capabilities map[string]json.RawMessage `json:"capabilities"`
 	}](t, raw)
 	for _, capability := range []string{
-		"session_binding_advisor", "session_binding_outcome_observer",
+		"session_binding_advisor", "session_binding_outcome_observer", "session_binding_restorer",
 	} {
 		if _, present := rawCapabilities.Capabilities[capability]; present {
 			t.Fatalf("unexpected session-binding capability %q", capability)
